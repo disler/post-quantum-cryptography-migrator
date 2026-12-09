@@ -1,0 +1,4 @@
+legacy/
+reports/
+.env
+.DS_Store

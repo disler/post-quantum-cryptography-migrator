@@ -1,0 +1,1317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Post-Quantum Migration, Explained</title>
+<script>document.documentElement.classList.add('js')</script>
+<style>
+:root{
+  color-scheme:dark;
+  --plane:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --line:#2c2c2a; --axis:#383835;
+  --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781; --gray:#52514e;
+  --blue:#3987e5; --blue-500:#256abf; --blue-600:#184f95;
+  --good:#0ca30c; --warn:#fab219; --serious:#ec835a; --crit:#d03b3b;
+  --ring:rgba(255,255,255,.10);
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:96px}
+body{margin:0;background:var(--plane);color:var(--ink);font:25.5px/1.65 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--blue)}
+code,pre{font-family:var(--mono)}
+code{font-size:max(18px,.88em);background:var(--surface-2);border:1px solid var(--ring);border-radius:6px;padding:2px 8px;color:var(--ink);white-space:nowrap}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans)}
+.wrap{max-width:1400px;margin:0 auto;padding:0 28px}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+
+/* page chrome */
+.progress{position:fixed;inset:0 0 auto 0;height:3px;background:var(--blue);transform:scaleX(0);transform-origin:left;z-index:41}
+.top{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:4px;padding:5px;max-width:calc(100vw - 20px);overflow-x:auto;background:rgba(26,26,25,.86);backdrop-filter:blur(10px);border:1px solid var(--ring);border-radius:999px}
+.top a{font:600 19.5px/1 var(--sans);color:var(--ink-2);text-decoration:none;padding:12px 18px;border-radius:999px;white-space:nowrap}
+.top a.on{background:var(--blue);color:#fff}
+
+/* motion */
+.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*90ms)}
+.js .reveal.in{opacity:1;transform:none}
+.js .draw{opacity:0;stroke-dasharray:var(--len,600);stroke-dashoffset:var(--len,600);transition:stroke-dashoffset 1.2s ease var(--d,.3s),opacity .2s linear var(--d,.3s)}
+.js .in .draw{opacity:1;stroke-dashoffset:0}
+.js .pop{opacity:0;transition:opacity .5s ease var(--d,.3s)}
+.js .in .pop{opacity:1}
+.flow{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-dasharray:7 8;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-15}}
+@keyframes pulse{50%{opacity:.25}}
+
+/* structure */
+.hero{padding:110px 0 84px}
+.hero .lead{max-width:1240px;font-size:clamp(25.5px,2.25vw,28.5px)}
+.hero .pts{gap:12px;margin-top:28px}
+.hero .fig{margin-top:20px;padding:10px 28px}
+.kicker{font:650 19.5px/1.54 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);margin:0 0 20px}
+h1{font-size:clamp(51px,6.9vw,90px);line-height:1.16;letter-spacing:-.03em;font-weight:680;margin:0 0 24px;max-width:1300px}
+h1 .w{display:inline-block;white-space:nowrap}
+h2{font-size:clamp(48px,6.3vw,84px);line-height:1.17;letter-spacing:-.028em;font-weight:680;margin:0 0 24px;max-width:1300px}
+h3{font-size:clamp(36px,3.75vw,48px);line-height:1.27;letter-spacing:-.018em;font-weight:660;margin:11px 0 16px}
+h4{font-size:24px;margin:0 0 9px;font-weight:650}
+.lead{font-size:clamp(27px,2.55vw,31.5px);line-height:1.82;color:var(--ink-2);max-width:1180px;margin:0}
+.sec{padding:120px 0 104px;border-top:1px solid var(--line)}
+.sub{margin-top:96px}
+.sub .num{font:650 19.5px/1.1 var(--mono);letter-spacing:.12em;color:var(--muted)}
+.sub p{color:var(--ink-2);max-width:1080px;margin:0 0 11px}
+.sub p b{color:var(--ink)}
+.fig{margin:32px 0 0;background:var(--surface);border:1px solid var(--ring);border-radius:18px;padding:28px 28px}
+.fig figcaption{margin-top:20px;font-size:20px;color:var(--muted);max-width:1160px}
+.scroller{overflow-x:auto}
+.scroller>svg{min-width:1280px}
+.note{font-size:22px;color:var(--ink-2);border-left:3px solid var(--axis);padding:4px 0 4px 18px;margin:26px 0 0;max-width:1140px}
+
+/* one-sentence lead plus bullets */
+.lead.one,.sub p.one{color:var(--ink)}
+.sub p.one{margin-bottom:0}
+.pts{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:13px;max-width:1100px}
+.pts li{position:relative;padding-left:28px;color:var(--ink-2);line-height:1.65}
+.pts li::before{content:"";position:absolute;left:4px;top:.65em;width:9px;height:9px;border-radius:2px;background:var(--blue)}
+.pts b{color:var(--ink);font-weight:600}
+.pts.big{font-size:clamp(25.5px,2.25vw,28.5px);max-width:1220px}
+.kw-w,.kw-g{font-weight:600}
+.kw-w{color:var(--warn)}
+.kw-g{color:#24d124}
+.fig figcaption .cap-lead{color:var(--ink-2);font-weight:600}
+.fig figcaption .pts{margin-top:11px;gap:8px}
+.fig figcaption .pts li{color:var(--muted);padding-left:24px}
+.fig figcaption .pts li::before{width:7px;height:7px;background:var(--muted)}
+
+/* shared svg text */
+.t-node{fill:var(--ink);font-size:25.5px;font-weight:650}
+.t-sub{fill:var(--ink-2);font-size:19.5px}
+.t-label{fill:var(--ink-2);font-size:18px;font-weight:650;letter-spacing:.08em}
+.t-state{fill:var(--muted);font-size:18px;font-weight:650;letter-spacing:.06em}
+.t-big{fill:var(--ink);font-size:34.5px;font-weight:680}
+.tick{fill:var(--muted);font-size:19px;font-variant-numeric:tabular-nums}
+.grid{stroke:var(--line);stroke-width:1}
+.axisl{stroke:var(--axis);stroke-width:1}
+.box rect{fill:var(--surface-2);stroke:var(--axis);stroke-width:1.5}
+
+/* badges, buttons */
+.ico{width:19px;height:19px;display:inline-block;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.co{display:inline-flex;align-items:center;gap:8px;padding:3px 18px 3px 12px;border-radius:999px;background:var(--surface-2);border:1px solid color-mix(in srgb,var(--c,var(--muted)) 45%,transparent);color:var(--ink);font-weight:600;line-height:1.15;vertical-align:-.12em;white-space:nowrap}
+.co img{width:26px;height:26px;object-fit:contain;border-radius:5px;flex:none;display:block}
+.tile-s .co-pair{display:inline-flex;align-items:center;gap:6px;flex:none}
+.tile-s .co-pair img{width:24px;height:24px;object-fit:contain;border-radius:5px;display:block}
+.tile-head{display:inline-flex;align-items:center;gap:10px}
+.tile-head img{width:26px;height:26px;object-fit:contain;border-radius:5px;flex:none;display:block}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:18px;font-weight:650;line-height:1;padding:8px 12px;border-radius:999px;color:var(--ink);white-space:nowrap;background:var(--surface-2);border:1px solid var(--ring)}
+.badge .ico{color:var(--muted)}
+.badge.good{background:rgba(12,163,12,.16)}.badge.good .ico{color:var(--good)}
+.badge.warn{background:rgba(250,178,25,.14)}.badge.warn .ico{color:var(--warn)}
+.badge.serious{background:rgba(236,131,90,.16)}.badge.serious .ico{color:var(--serious)}
+.badge.crit{background:rgba(208,59,59,.2)}.badge.crit .ico{color:var(--crit)}
+.badge.info{background:rgba(57,135,229,.16)}.badge.info .ico{color:var(--blue)}
+.toolbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:22px}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--ring);border-radius:12px;padding:4px}
+.seg button,.btn{font:600 21px/1 var(--sans);color:var(--ink-2);background:transparent;border:0;border-radius:9px;padding:12px 18px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.btn{background:var(--surface-2);border:1px solid var(--ring);color:var(--ink)}
+.btn:hover{border-color:var(--muted)}
+.btn[aria-pressed="true"]{background:rgba(208,59,59,.22);border-color:var(--crit)}
+.caption{min-height:1.76em;margin:20px 0 0;color:var(--ink);font-size:25.5px;max-width:1160px}
+.legend{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:19.5px;color:var(--ink-2);margin:0 0 18px}
+.legend i{display:inline-block;width:26px;height:13px;border-radius:3px;margin-right:10px;vertical-align:middle}
+
+/* 1 hero squeeze */
+.sq rect{stroke-width:2}
+.sq.ai rect{fill:rgba(236,131,90,.12);stroke:var(--serious)}
+.sq.qc rect{fill:rgba(208,59,59,.12);stroke:var(--crit)}
+.sq.core rect{fill:var(--surface-2);stroke:var(--ink-2)}
+.sq.exit rect{fill:rgba(12,163,12,.14);stroke:var(--good)}
+.f-ai{stroke:var(--serious)}.f-qc{stroke:var(--crit)}.f-out{stroke:var(--good)}
+.crack{fill:none;stroke:var(--crit);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.rec{fill:var(--crit);animation:pulse 1.3s ease-in-out infinite}
+.rec-ring{fill:none;stroke:var(--crit);stroke-width:1.8;transform-box:fill-box;transform-origin:center;animation:rec-ring 1.8s ease-out infinite}
+@keyframes rec-ring{0%{transform:scale(1);opacity:.75}100%{transform:scale(2.6);opacity:0}}
+.js .sq.ai{opacity:0;transform:translateX(-18px);transition:opacity .7s ease .15s,transform .8s cubic-bezier(.2,.7,.2,1) .15s}
+.js .sq.qc{opacity:0;transform:translateX(18px);transition:opacity .7s ease .25s,transform .8s cubic-bezier(.2,.7,.2,1) .25s}
+.js .sq.exit{opacity:0;transform:translateY(12px);transition:opacity .7s ease 1.25s,transform .8s cubic-bezier(.2,.7,.2,1) 1.25s}
+.js .in .sq.ai,.js .in .sq.qc,.js .in .sq.exit{opacity:1;transform:none}
+.sq.core rect{animation:core-press 3.6s ease-in-out 1.4s infinite}
+@keyframes core-press{0%,100%{stroke:var(--ink-2)}50%{stroke:rgba(208,59,59,.75)}}
+.sq.exit rect{animation:exit-glow 3.6s ease-in-out 2s infinite}
+@keyframes exit-glow{0%,100%{fill:rgba(12,163,12,.14);stroke:var(--good)}50%{fill:rgba(12,163,12,.22);stroke:#24d124}}
+.pill-bad rect{fill:rgba(208,59,59,.14);stroke:rgba(208,59,59,.6);stroke-width:1.5}
+.pill-bad text{fill:var(--ink-2);font:650 18px/1 var(--mono)}
+.pill-bad line{stroke:var(--crit);stroke-width:2.5;opacity:.9;transform-box:fill-box;transform-origin:left center}
+.js .pill-bad line{transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.7,.2,1) calc(.85s + var(--i,0)*110ms)}
+.js .in .pill-bad line{transform:scaleX(1)}
+.pill-good rect{fill:rgba(12,163,12,.16);stroke:rgba(12,163,12,.7);stroke-width:1.5}
+.pill-good text{fill:var(--ink);font:650 18px/1 var(--mono)}
+.js .pill-good{opacity:0;transform:translateY(8px);transition:opacity .45s ease calc(1.45s + var(--i,0)*90ms),transform .45s cubic-bezier(.2,.7,.2,1) calc(1.45s + var(--i,0)*90ms)}
+.js .in .pill-good{opacity:1;transform:none}
+.pulse-dot.ai{fill:var(--serious)}.pulse-dot.qc{fill:var(--crit)}.pulse-dot.out{fill:var(--good)}.pulse-dot.warn{fill:var(--warn)}.pulse-dot.blue{fill:var(--blue)}
+.sonar{fill:none;stroke-width:1.8;transform-box:fill-box;transform-origin:center;animation:rec-ring 2.1s ease-out infinite}
+.sonar.serious{stroke:var(--serious)}.sonar.crit{stroke:var(--crit)}.sonar.blue{stroke:var(--blue)}.sonar.ink{stroke:var(--ink)}
+
+/* 2 ai */
+.wk-line{stroke:var(--axis);stroke-width:2.5;fill:none}
+.wk-dot{fill:var(--surface);stroke:var(--ink-2);stroke-width:2.5}
+.wk-dot.key{fill:var(--serious);stroke:var(--serious)}
+.wk-date{fill:var(--ink);font-size:22.5px;font-weight:680;letter-spacing:.06em}
+.js .wk-node{opacity:0;transform:translateY(10px);transition:opacity .55s ease var(--d,.3s),transform .6s cubic-bezier(.2,.7,.2,1) var(--d,.3s)}
+.js .in .wk-node{opacity:1;transform:none}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.board h4{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.tiles-s{display:grid;gap:11px}
+.tile-s{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:12px;background:var(--surface-2);border:1px solid var(--ring);font-size:22.5px;font-weight:600;line-height:1.43}
+.js .board .tile-s{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
+.js .in .board .tile-s{opacity:1;transform:none}
+.js .board .k .tile-s:nth-child(1){transition-delay:.08s}.js .board .k .tile-s:nth-child(2){transition-delay:.16s}.js .board .k .tile-s:nth-child(3){transition-delay:.24s}.js .board .k .tile-s:nth-child(4){transition-delay:.32s}
+.js .board .u .tile-s:nth-child(1){transition-delay:.22s}.js .board .u .tile-s:nth-child(2){transition-delay:.30s}.js .board .u .tile-s:nth-child(3){transition-delay:.38s}.js .board .u .tile-s:nth-child(4){transition-delay:.46s}
+.js .board .s .tile-s:nth-child(1){transition-delay:.36s}.js .board .s .tile-s:nth-child(2){transition-delay:.44s}
+.tile-s .ico{width:22px;height:22px}
+.k .ico{color:var(--good)}.u .ico{color:var(--blue)}.s .ico{color:var(--warn)}
+.u .tile-s{border-style:dashed;color:var(--ink-2)}
+.df rect{fill:var(--surface-2);stroke:var(--axis);stroke-width:1.5;stroke-dasharray:6 6}
+.df.now rect{stroke:var(--serious);stroke-dasharray:none;fill:rgba(236,131,90,.12);animation:ai-glow 3.4s ease-in-out 1s infinite}
+@keyframes ai-glow{0%,100%{fill:rgba(236,131,90,.12);stroke:var(--serious)}50%{fill:rgba(236,131,90,.2);stroke:#ff9b72}}
+.js .df{opacity:0;transform:translateX(-14px);transition:opacity .55s ease var(--d,.15s),transform .65s cubic-bezier(.2,.7,.2,1) var(--d,.15s)}
+.js .in .df{opacity:1;transform:none}
+.flow.fc{stroke:var(--warn)}
+.dt-old{fill:var(--surface);stroke:var(--muted);stroke-width:2.5}
+.dt-new{fill:var(--blue);stroke:var(--surface);stroke-width:2.5}
+.dt-arrow{fill:none;stroke:var(--ink-2);stroke-width:2.5}
+.dt-bar{fill:var(--blue)}
+.dt-row{fill:var(--ink);font-size:22px;font-weight:600}
+.dt-val{fill:var(--ink);font-size:20px;font-weight:650}
+.dt-was{fill:var(--muted);font-size:19px}
+
+/* 3 quantum */
+.chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:10px}
+.series{fill:none;stroke:var(--blue);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.js .series{transition:stroke-dashoffset 1.8s cubic-bezier(.3,.6,.2,1)}
+.pt{fill:var(--blue);stroke:var(--surface);stroke-width:2.5;transform-box:fill-box;transform-origin:center}
+.pt.cat{fill:var(--surface);stroke:var(--blue)}
+.hit{fill:transparent;cursor:pointer;outline:none}
+.hit:focus-visible{stroke:var(--blue);stroke-width:2}
+.dl{fill:var(--ink);font-size:21px;font-weight:650}
+.dl2{fill:var(--muted);font-size:19px}
+.js #qchart .pt{opacity:0;transform:scale(.4);transition:opacity .45s ease,transform .5s cubic-bezier(.2,.7,.2,1);transition-delay:calc(.35s + var(--i,0)*.38s)}
+.js .in #qchart .pt{opacity:1;transform:scale(1)}
+.js #qchart .dl,.js #qchart .dl2{opacity:0;transition:opacity .5s ease;transition-delay:calc(.35s + var(--i,0)*.38s)}
+.js .in #qchart .dl,.js .in #qchart .dl2{opacity:1}
+details.tableview{margin-top:18px;font-size:21px}
+details.tableview summary{cursor:pointer;color:var(--ink-2);width:max-content}
+table{border-collapse:collapse;width:100%;font-size:21px}
+th,td{text-align:left;padding:12px 18px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+td.num{font-variant-numeric:tabular-nums}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.split.tri{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.chips{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0 14px}
+.chip{position:relative;font:650 25.5px/1 var(--mono);padding:16px 20px;border-radius:12px;background:var(--surface-2);border:1px solid var(--ring);transition:border-color .45s ease,background .45s ease,opacity .45s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
+.chip.strike{border-color:rgba(208,59,59,.55);background:rgba(208,59,59,.12)}
+.chip.strike::after{content:"";position:absolute;left:10px;right:10px;top:50%;height:3px;background:var(--crit);transform:scaleX(0);transform-origin:left;transition:transform .55s cubic-bezier(.2,.7,.2,1);transition-delay:calc(.25s + var(--i,0)*.12s)}
+.in .chip.strike::after,html:not(.js) .chip.strike::after{transform:scaleX(1)}
+.chip.hold{border-color:rgba(12,163,12,.6);background:rgba(12,163,12,.14)}
+.js .chip.hold{opacity:0;transform:translateY(8px);transition-delay:calc(.55s + var(--i,0)*.12s)}
+.js .in .chip.hold{opacity:1;transform:none}
+.chip.new{border-color:rgba(57,135,229,.65);background:rgba(57,135,229,.15)}
+.js .chip.new{opacity:0;transform:translateY(8px);transition-delay:calc(.85s + var(--i,0)*.11s)}
+.js .in .chip.new{opacity:1;transform:none}
+.small{font-size:22px;color:var(--ink-2);margin:0}
+.qwin{fill:rgba(208,59,59,.26)}
+.qwin-band{transform-box:fill-box;transform-origin:left center}
+.js .qwin-band{transform:scaleX(0);transition:transform 1s cubic-bezier(.2,.7,.2,1) .15s}
+.js .in .qwin-band{transform:scaleX(1);animation:qwin-pulse 3.4s ease-in-out 1.2s infinite}
+@keyframes qwin-pulse{0%,100%{fill:rgba(208,59,59,.24)}50%{fill:rgba(208,59,59,.36)}}
+.pin{stroke:var(--ink-2);stroke-width:1.5;transform-box:fill-box;transform-origin:bottom center}
+.js .qpin{opacity:0;transform:translateY(10px);transition:opacity .5s ease var(--d,.3s),transform .55s cubic-bezier(.2,.7,.2,1) var(--d,.3s)}
+.js .in .qpin{opacity:1;transform:none}
+.pin-d{fill:var(--ink);font-size:20px;font-weight:680}
+.pin-t{fill:var(--ink-2);font-size:19px}
+
+/* 4 attacks */
+.atk{display:grid;gap:10px}
+.atk-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr) minmax(0,1.05fr);gap:24px;align-items:center;padding:18px 0;border-top:1px solid var(--line)}
+.atk-row:first-child{border-top:0;padding-top:0}
+.atk-row h4{display:flex;gap:12px;align-items:baseline;margin:0 0 5px;font-size:25.5px}
+.atk-row h4 .n{font:650 18px/1 var(--mono);color:var(--muted)}
+.atk-row p{margin:0;font-size:21px;color:var(--ink-2)}
+.atk-fix{font-size:20px;color:var(--ink-2)}
+.atk-fix b{display:block;font:650 18px/1.4 var(--mono);letter-spacing:.08em;color:var(--muted)}
+.strip{position:relative;height:42px;background:var(--plane);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.strip .sg{position:absolute;top:0;bottom:0;left:var(--a);width:var(--w);display:flex;align-items:center;padding-left:10px;font-size:18px;font-weight:650;color:var(--ink);white-space:nowrap;clip-path:inset(0 0 0 0)}
+.js .strip .sg{clip-path:inset(0 100% 0 0);transition:clip-path .95s cubic-bezier(.2,.7,.2,1) calc(.2s + var(--i,0)*110ms)}
+.js .in .strip .sg{clip-path:inset(0 0 0 0)}
+.s-col{background:rgba(236,131,90,.38)}.s-hit{background:rgba(208,59,59,.62)}.s-unk{background:rgba(250,178,25,.26)}
+.sg.live{animation:sg-live 2.8s ease-in-out 1.2s infinite}
+@keyframes sg-live{0%,100%{filter:brightness(1)}50%{filter:brightness(1.32)}}
+.strip .q{position:absolute;top:0;bottom:0;left:33.33%;width:1px;background:var(--ink-2);opacity:.7}
+.strip-none{position:absolute;inset:0;display:flex;align-items:center;padding-left:10px;font-size:18px;font-weight:650;color:var(--muted)}
+.strip-axis{display:flex;justify-content:space-between;font-size:18px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.stats{display:flex;gap:34px;margin-left:auto}
+.stat .label{font-size:18px;color:var(--ink-2)}
+.stat .value{font-size:45px;line-height:1.1;font-weight:680;letter-spacing:-.02em}
+.wire{stroke:var(--axis);stroke-width:2.5}
+.tap{fill:var(--plane);stroke:var(--serious);stroke-width:2.5}
+.tapline{stroke:var(--serious);stroke-width:2;stroke-dasharray:4 6}
+.store{fill:var(--plane);stroke:var(--axis);stroke-width:1.5}
+.t-win{fill:var(--ink-2);font-size:18px;font-weight:650;letter-spacing:.05em}
+.tl-tick{stroke:var(--muted);stroke-width:1.5}
+#hndl-cursor path{fill:var(--ink)}
+#hndl-cursor line{stroke:var(--ink);stroke-width:2}
+.pkt .shell{fill:var(--surface-2);stroke:var(--muted);stroke-width:1.8;transition:fill .3s,stroke .3s}
+.pkt .body{fill:var(--ink-2)}
+.pkt .shackle{fill:none;stroke:var(--ink-2);stroke-width:2;stroke-linecap:round;transition:transform .35s}
+.pkt.open .shell{stroke:var(--crit);fill:rgba(208,59,59,.28)}
+.pkt.open .shackle{transform:translate(5px,-4px)}
+.pkt.safe .shell{stroke:var(--good);fill:rgba(12,163,12,.18)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.steps li{counter-increment:s;background:var(--surface-2);border:1px solid var(--ring);border-radius:14px;padding:16px 18px;font-size:21px;color:var(--ink-2);line-height:1.6}
+.js .steps li{opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
+.js .in .steps li{opacity:1;transform:none}
+.js .steps li:nth-child(1){transition-delay:.15s}.js .steps li:nth-child(2){transition-delay:.27s}.js .steps li:nth-child(3){transition-delay:.39s}.js .steps li:nth-child(4){transition-delay:.51s}
+.steps li::before{content:"0" counter(s);display:block;font:650 18px/1 var(--mono);color:var(--blue);margin-bottom:11px}
+.steps b{display:block;color:var(--ink);font-size:22.5px;margin-bottom:5px}
+.sliders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin:0 0 24px}
+.sliders label{display:grid;gap:10px;font-size:22px;color:var(--ink-2)}
+.sliders output{color:var(--ink);font-weight:680;margin-left:8px}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.mo-track{position:relative;height:48px;background:var(--plane);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mo-track>div{position:absolute;top:0;bottom:0;transition:left .25s,width .25s}
+.mo-y{left:0;background:var(--blue-600);border-right:2px solid var(--plane)}
+.mo-x{background:var(--blue)}
+.mo-exp{background:var(--crit);opacity:.88}
+.mo-q{width:3px;background:var(--ink)}
+.fg rect{fill:var(--surface-2);stroke:var(--axis);stroke-width:1.5;transition:stroke .5s ease var(--d,.3s),fill .5s ease var(--d,.3s)}
+.js .fg{opacity:0;transform:translateX(-12px);transition:opacity .55s ease var(--d,.15s),transform .6s cubic-bezier(.2,.7,.2,1) var(--d,.15s)}
+.js .in .fg{opacity:1;transform:none}
+.in .fg.bad rect,html:not(.js) .fg.bad rect{stroke:var(--crit);fill:rgba(208,59,59,.16)}
+.in .fg.end rect{animation:crit-glow 3.2s ease-in-out 1.8s infinite}
+@keyframes crit-glow{0%,100%{fill:rgba(208,59,59,.16);stroke:var(--crit)}50%{fill:rgba(208,59,59,.28);stroke:#ff5c5c}}
+.fg-arrow{fill:none;stroke:var(--crit);stroke-width:2.5;stroke-dasharray:7 8;animation:flow 1s linear infinite}
+.gv{display:grid;gap:14px}
+.gv-row{display:grid;grid-template-columns:126px 215px minmax(0,1fr) 185px;gap:16px;align-items:center;font-size:22px}
+.gv-row .alg{font:650 24px/1 var(--mono)}
+.gv-row .who{color:var(--ink-2)}
+.gv-track{position:relative;display:flex;align-items:center;gap:12px;border-left:1px solid var(--axis);min-height:34px}
+.gv-bar{height:22px;border-radius:0 5px 5px 0;width:var(--w)}
+.js .gv-bar{width:0;transition:width 1s cubic-bezier(.2,.7,.2,1) var(--d,.15s)}
+.js .in .gv-bar{width:var(--w)}
+.js .gv-row .badge{opacity:0;transform:translateX(-8px);transition:opacity .45s ease var(--bd,.9s),transform .5s cubic-bezier(.2,.7,.2,1) var(--bd,.9s)}
+.js .in .gv-row .badge{opacity:1;transform:none}
+.gv-bar.now{background:var(--gray)}.gv-bar.q{background:var(--blue)}
+.gv-val{font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gv-sep{height:1px;background:var(--line);margin:6px 0}
+
+/* 5 solution */
+.band{transform-box:fill-box;transform-origin:left center}
+.js .band{transform:scaleX(0);transition:transform 1s cubic-bezier(.2,.7,.2,1);transition-delay:calc(.15s + var(--i,0)*.3s)}
+.js .in .band{transform:scaleX(1)}
+.b1{fill:var(--blue)}.b2{fill:var(--blue-500)}.b3{fill:var(--blue-600)}
+.band-t{fill:var(--ink);font-size:21px;font-weight:650}
+.mk{cursor:pointer;outline:none;transform-box:fill-box;transform-origin:center}
+.js .mk{opacity:0;transform:scale(.5);transition:opacity .4s ease calc(.35s + var(--i,0)*110ms),transform .45s cubic-bezier(.2,.7,.2,1) calc(.35s + var(--i,0)*110ms)}
+.js .in .mk{opacity:1;transform:scale(1)}
+.mk circle{fill:var(--surface);stroke:var(--ink-2);stroke-width:2}
+.mk text{fill:var(--ink);font-size:18px;font-weight:680}
+.mk:hover circle,.mk:focus-visible circle{stroke:var(--blue)}
+.today line{stroke:var(--ink);stroke-width:1.5}
+.today text{fill:var(--ink);font-size:18px;font-weight:650}
+.dates{margin:24px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:13px 30px;font-size:21px;color:var(--ink-2)}
+.dates li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start}
+.dates .n{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink-2);display:grid;place-items:center;font-size:18px;font-weight:680;color:var(--ink)}
+.dates b{color:var(--ink)}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:28px;padding-top:26px;border-top:1px solid var(--line)}
+.phases .when{font:650 18px/1.54 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 9px}
+.phases .sw{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:10px}
+.phases ul{margin:11px 0 0;padding-left:22px;color:var(--ink-2);font-size:22px}
+.phases li{margin:7px 0}
+.hy-box rect,.hy-node,.hy-out rect{fill:var(--surface-2);stroke:var(--axis);stroke-width:1.8;transition:stroke .3s,fill .3s}
+.hy-out rect{stroke:var(--good);fill:rgba(12,163,12,.12);animation:exit-glow 3.6s ease-in-out infinite}
+#hybrid.bx .bxg rect,#hybrid.bm .bmg rect{stroke:var(--crit);fill:rgba(208,59,59,.14)}
+#hybrid.bx .fx,#hybrid.bm .fm{stroke:var(--crit);animation:none;opacity:.55}
+#hybrid.bx .px,#hybrid.bm .pm,#hybrid.exposed .po{display:none}
+#hybrid.exposed .hy-out rect{stroke:var(--crit);fill:rgba(208,59,59,.2);animation:crit-glow 2.4s ease-in-out infinite}
+#hybrid.exposed .fo{stroke:var(--crit);animation:none;opacity:.55;marker-end:url(#ah-crit)}
+.swap{display:grid;gap:0}
+.swap-row{display:grid;grid-template-columns:270px minmax(0,1fr) 80px minmax(0,1.15fr);gap:18px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+.swap-row:first-child{border-top:0;padding-top:0}
+.swap .job{font-weight:650}
+.swap .from{display:flex;flex-wrap:wrap;gap:10px}
+.swap .from span{position:relative;font:600 21px/1 var(--mono);padding:11px 14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--ring);color:var(--ink-2)}
+.swap .from span.x{border-color:rgba(208,59,59,.45);background:rgba(208,59,59,.10)}
+.swap .from span.x::after{content:"";position:absolute;left:7px;right:7px;top:50%;height:2.5px;background:var(--crit);transform-origin:left}
+.js .swap .from span.x::after{transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.7,.2,1) calc(.1s + var(--i,0)*.14s)}
+.js .in .swap .from span.x::after{transform:scaleX(1)}
+.swap .arrow{position:relative;height:2.5px;background:var(--blue);width:100%;transform-origin:left}
+.swap .arrow::after{content:"";position:absolute;right:-1px;top:-6px;border-left:11px solid var(--blue);border-top:7px solid transparent;border-bottom:7px solid transparent}
+.js .swap .arrow{transform:scaleX(0);transition:transform .6s cubic-bezier(.2,.7,.2,1) calc(.25s + var(--i,0)*.14s)}
+.js .in .swap .arrow{transform:scaleX(1)}
+.swap .to b{display:inline-block;font:650 22.5px/1 var(--mono);padding:12px 16px;border-radius:10px;background:rgba(12,163,12,.14);border:1px solid var(--good);color:var(--ink)}
+.js .swap .to{opacity:0;transform:translateX(-10px);transition:opacity .45s ease calc(.45s + var(--i,0)*.14s),transform .5s cubic-bezier(.2,.7,.2,1) calc(.45s + var(--i,0)*.14s)}
+.js .in .swap .to{opacity:1;transform:none}
+.swap .to small{display:block;margin-top:8px;font-size:19px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+.tile{background:var(--surface-2);border:1px solid var(--ring);border-radius:14px;padding:18px 20px}
+.js .tile{opacity:0;transform:translateY(10px);transition:opacity .4s ease calc(var(--i,0)*35ms),transform .45s cubic-bezier(.2,.7,.2,1) calc(var(--i,0)*35ms)}
+.js .in .tile{opacity:1;transform:none}
+.tile-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.tile-top b{font-size:24px}
+.tile .ver{font:600 19.5px/1.54 var(--mono);color:var(--ink)}
+.tile p{margin:9px 0 0;font-size:19.5px;color:var(--ink-2);line-height:1.6}
+.term{background:var(--plane);border:1px solid var(--ring);border-radius:14px;overflow:hidden}
+.term-bar{display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid var(--line);font:600 18px/1 var(--mono);color:var(--muted)}
+.term-bar i{width:12px;height:12px;border-radius:50%;background:var(--axis)}
+.term-bar span{margin-left:8px}
+#term-out{margin:0;padding:20px 22px 24px;min-height:220px;font:21px/1.65 var(--mono);white-space:pre-wrap;word-break:break-word}
+.t-cmd{color:var(--ink)}.t-cmd .p{color:var(--blue)}
+.t-out{color:var(--ink-2);display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0 18px}
+.cta{display:flex;justify-content:space-between;align-items:center;gap:28px;flex-wrap:wrap;margin-top:32px;background:var(--surface);border:1px solid var(--blue);border-radius:18px;padding:30px 32px}
+.cta p{margin:9px 0 0;color:var(--ink-2);max-width:920px}
+.cta h3{margin:0;font-size:36px}
+
+footer{border-top:1px solid var(--line);padding:48px 0 80px;font-size:19.5px;color:var(--muted)}
+footer ul{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 26px}
+.tip{position:fixed;left:0;top:0;z-index:50;pointer-events:none;background:#000;border:1px solid var(--ring);border-radius:10px;padding:10px 14px;font-size:19.5px;line-height:1.6;max-width:420px;opacity:0;transition:opacity .15s}
+.tip.on{opacity:1}
+
+@media(max-width:1020px){
+  .hero{padding:110px 0 68px}.sec{padding:84px 0 72px}.sub{margin-top:68px}.fig{padding:20px 18px}
+  .board,.split,.phases,.sliders{grid-template-columns:minmax(0,1fr)}
+  .atk-row{grid-template-columns:minmax(0,1fr);gap:12px}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .swap-row{grid-template-columns:minmax(0,1fr);gap:12px}.swap .arrow{width:70px}
+  .gv-row{grid-template-columns:120px minmax(0,1fr);row-gap:6px}.gv-row .gv-track{grid-column:1/-1}
+  .stats{margin-left:0;width:100%}
+}
+@media(max-width:640px){
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .tiles{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+  .js .reveal,.js .sq.ai,.js .sq.qc,.js .sq.exit,.js .pill-good,.js .wk-node,.js .board .tile-s,.js .df,.js #qchart .pt,.js .chip.hold,.js .chip.new,.js .qpin,.js .steps li,.js .fg,.js .gv-row .badge,.js .mk,.js .swap .to,.js .tile{opacity:1;transform:none}
+  .js .pill-bad line,.js .qwin-band,.js .swap .from span.x::after,.js .swap .arrow{transform:scaleX(1)}
+  .pulse-dot,.rec-ring,.sonar{display:none}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.6l3.1 3.1L13 4.8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5.2v5.6M5.2 8h5.6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.4l6 10.6H2z"/><path d="M8 6.6v3"/><path d="M8 11.4v.1"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.4v3.4"/><path d="M8 5.1v.1"/></symbol>
+    <symbol id="i-q" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.4a1.8 1.8 0 1 1 2.5 1.7c-.5.3-.8.6-.8 1.2"/><path d="M8 11.3v.1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 4.6-1.3"/></symbol>
+    <marker id="ah-crit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d03b3b"/></marker>
+    <marker id="ah-serious" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ec835a"/></marker>
+    <marker id="ah-good" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0ca30c"/></marker>
+    <marker id="ah-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c3c2b7"/></marker>
+    <marker id="ah-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fab219"/></marker>
+    <clipPath id="r-ico" clipPathUnits="objectBoundingBox"><rect width="1" height="1" rx="0.2"/></clipPath>
+  </defs>
+</svg>
+
+<div class="progress" id="progress"></div>
+<nav class="top" id="top-nav" aria-label="Sections">
+  <a href="#going-on" class="on">What's going on</a>
+  <a href="#ai">AI problem</a>
+  <a href="#quantum">Quantum problem</a>
+  <a href="#attacks">Attacks</a>
+  <a href="#solution">Solution</a>
+</nav>
+
+<!-- 1. WHAT'S GOING ON -->
+<header class="hero" id="going-on" data-sec>
+  <div class="wrap">
+    <p class="kicker">What's going on</p>
+    <h1 id="hero-title" data-text="The math that protects the internet is running out of time.">The math that protects the internet is running out of time.</h1>
+    <p class="lead one">Your <span class="kw-w">banking, messages, tools, products and code</span> are protected by one kind of math problem: easy to do, <span class="kw-w">practically impossible to undo</span>.</p>
+    <figure class="fig reveal">
+      <div class="scroller">
+        <svg viewBox="0 0 1280 622" role="img" aria-label="Today's encryption (RSA, ECDH, ECDSA, Ed25519, X25519) is under pressure from Anthropic and OpenAI frontier AI on one side and quantum computers on the other, while traffic is recorded now. Post-quantum standards (X25519MLKEM768, ML-DSA, SLH-DSA, LMS/XMSS, AES-256) are the way out.">
+          <circle class="rec-ring" cx="446" cy="48" r="8"/>
+          <circle class="rec" cx="446" cy="48" r="8"/>
+          <text class="t-label" x="466" y="54">TRAFFIC IS BEING RECORDED TODAY</text>
+          <path class="flow f-ai" d="M342,234 L394,234" marker-end="url(#ah-serious)"/>
+          <path class="flow f-qc" d="M938,234 L886,234" marker-end="url(#ah-crit)"/>
+          <path class="flow f-out" d="M640,372 L640,428" marker-end="url(#ah-good)"/>
+          <circle class="pulse-dot ai" r="4.5"><animateMotion dur="1.5s" repeatCount="indefinite" path="M342,234 L392,234"/></circle>
+          <circle class="pulse-dot qc" r="4.5"><animateMotion dur="1.5s" begin="0.4s" repeatCount="indefinite" path="M938,234 L888,234"/></circle>
+          <circle class="pulse-dot out" r="4.5"><animateMotion dur="1.6s" begin="0.8s" repeatCount="indefinite" path="M640,372 L640,426"/></circle>
+          <g class="sq ai"><rect x="16" y="136" width="326" height="196" rx="16"/><image href="icons/anthropic.png" x="38" y="156" width="30" height="30" clip-path="url(#r-ico)"/><image href="icons/openai.png" x="76" y="156" width="30" height="30"/><text class="t-node" x="38" y="218">Anthropic &amp; OpenAI</text><text class="t-sub" x="38" y="248">Frontier models found</text><text class="t-sub" x="38" y="274">flaws in the math</text><text class="t-state" x="38" y="312">CONFIRMED DEC 2026</text></g>
+          <g class="sq qc"><rect x="938" y="136" width="326" height="196" rx="16"/><image href="icons/google-g.png" x="960" y="156" width="30" height="30"/><image href="icons/ibm-white.png" x="1000" y="150" width="42" height="42"/><image href="icons/microsoft.png" x="1052" y="156" width="30" height="30"/><image href="icons/aws.png" x="1092" y="156" width="30" height="30" clip-path="url(#r-ico)"/><text class="t-node" x="960" y="218">Quantum computers</text><text class="t-sub" x="960" y="248">will break classical</text><text class="t-sub" x="960" y="274">encryption outright</text><text class="t-state" x="960" y="312">2029 AT THE EARLIEST</text></g>
+          <g class="sq core"><rect x="400" y="96" width="480" height="276" rx="18"/><text class="t-big" x="640" y="154" text-anchor="middle">Today's encryption</text><text class="t-sub" x="640" y="188" text-anchor="middle">easy to do, impossible to undo</text><text class="t-state" x="640" y="222" text-anchor="middle">OUTDATED ALGORITHMS</text>
+            <g class="pill-bad" style="--i:0"><rect x="490" y="242" width="80" height="40" rx="20"/><text x="530" y="268" text-anchor="middle">RSA</text><line x1="504" y1="262" x2="556" y2="262"/></g>
+            <g class="pill-bad" style="--i:1"><rect x="582" y="242" width="94" height="40" rx="20"/><text x="629" y="268" text-anchor="middle">ECDH</text><line x1="596" y1="262" x2="662" y2="262"/></g>
+            <g class="pill-bad" style="--i:2"><rect x="688" y="242" width="102" height="40" rx="20"/><text x="739" y="268" text-anchor="middle">ECDSA</text><line x1="702" y1="262" x2="776" y2="262"/></g>
+            <g class="pill-bad" style="--i:3"><rect x="512" y="294" width="124" height="40" rx="20"/><text x="574" y="320" text-anchor="middle">Ed25519</text><line x1="526" y1="314" x2="622" y2="314"/></g>
+            <g class="pill-bad" style="--i:4"><rect x="648" y="294" width="120" height="40" rx="20"/><text x="708" y="320" text-anchor="middle">X25519</text><line x1="662" y1="314" x2="754" y2="314"/></g>
+            <path class="crack draw" style="--len:110;--d:.8s" d="M400,312 l22,10 l-10,16 l24,14 l-6,16"/>
+            <path class="crack draw" style="--len:110;--d:1.0s" d="M880,314 l-24,12 l12,14 l-26,14 l8,14"/>
+          </g>
+          <g class="sq exit"><rect x="196" y="436" width="888" height="164" rx="18"/><text class="t-node" x="640" y="482" text-anchor="middle">Post-quantum standards</text><text class="t-sub" x="640" y="514" text-anchor="middle">the way out, already in your stack</text>
+            <g class="pill-good" style="--i:0"><rect x="234" y="538" width="212" height="42" rx="21"/><text x="340" y="565" text-anchor="middle">X25519MLKEM768</text></g>
+            <g class="pill-good" style="--i:1"><rect x="460" y="538" width="118" height="42" rx="21"/><text x="519" y="565" text-anchor="middle">ML-DSA</text></g>
+            <g class="pill-good" style="--i:2"><rect x="592" y="538" width="132" height="42" rx="21"/><text x="658" y="565" text-anchor="middle">SLH-DSA</text></g>
+            <g class="pill-good" style="--i:3"><rect x="738" y="538" width="162" height="42" rx="21"/><text x="819" y="565" text-anchor="middle">LMS / XMSS</text></g>
+            <g class="pill-good" style="--i:4"><rect x="914" y="538" width="132" height="42" rx="21"/><text x="980" y="565" text-anchor="middle">AES-256</text></g>
+          </g>
+        </svg>
+      </div>
+    </figure>
+    <ul class="pts big">
+      <li><b>The trigger:</b> in December 2026, <span class="co" style="--c:#E0824B"><img src="icons/anthropic.png" alt="">Anthropic</span> and <span class="co" style="--c:#19C37D"><img src="icons/openai.png" alt="">OpenAI</span> <span class="kw-w">frontier models</span> independently found mathematical <span class="kw-w">flaws</span> in modern cryptography, putting the <span class="kw-w">encryption behind your tools</span>, servers, and products on a <span class="kw-w">shorter clock</span>.</li>
+      <li><b>Quantum computers</b> will <span class="kw-w">break</span> classical <span class="kw-w">RSA and elliptic-curve cryptography</span> outright.</li>
+      <li><b>Attackers</b> are <span class="kw-w">already saving encrypted traffic</span> to <span class="kw-w">open later</span>.</li>
+      <li><b>The fix</b> is <span class="kw-g">post-quantum math</span> that runs on the computers <span class="kw-g">you already have</span>, and you can audit and <span class="kw-g">upgrade your stack today</span>.</li>
+    </ul>
+  </div>
+</header>
+
+<main>
+
+<!-- 2. THE FRONTIER AI PROBLEM -->
+<section class="sec" id="ai" data-sec>
+  <div class="wrap">
+    <p class="kicker reveal">The frontier AI problem</p>
+    <h2 class="reveal">AI models found flaws in the math.</h2>
+    <p class="lead reveal one">On 2 December, <span class="co" style="--c:#FF9900"><img src="icons/aws.png" alt="">Amazon</span>, <span class="co" style="--c:#E0824B"><img src="icons/anthropic.png" alt="">Anthropic</span>, <span class="co" style="--c:#A2AAAD"><img src="icons/apple-white.png" alt="">Apple</span>, <span class="co" style="--c:#F38020"><img src="icons/cloudflare.png" alt="">Cloudflare</span>, <span class="co" style="--c:#4285F4"><img src="icons/google-g.png" alt="">Google</span>, <span class="co" style="--c:#0866FF"><img src="icons/meta.png" alt="">Meta</span>, <span class="co" style="--c:#00A4EF"><img src="icons/microsoft.png" alt="">Microsoft</span>, <span class="co" style="--c:#19C37D"><img src="icons/openai.png" alt="">OpenAI</span>, and <span class="co" style="--c:#F80000"><img src="icons/oracle.png" alt="">Oracle</span> issued a joint statement telling everyone to <span class="kw-g">upgrade their encryption</span> as soon as possible.</p>
+      <ul class="pts big reveal">
+        <li>Three days later, <span class="co" style="--c:#E0824B"><img src="icons/anthropic.png" alt="">Anthropic</span> and <span class="co" style="--c:#19C37D"><img src="icons/openai.png" alt="">OpenAI</span> said why: their <span class="kw-w">unreleased AI models</span> had independently found <span class="kw-w">weaknesses in the math</span>.</li>
+        <li>The <span class="kw-w">flaws were always there</span>. Their models found them.</li>
+      </ul>
+    <figure class="fig reveal">
+      <div class="scroller">
+        <svg viewBox="0 0 1280 318" role="img" aria-label="Timeline: 2 December NSA advisory, 2 December joint statement from Amazon, Anthropic, Apple, Cloudflare, Google, Meta, Microsoft, OpenAI, and Oracle, 3 December Cloudflare moves its deadline to 2027, 5 December Anthropic and OpenAI confirm">
+          <path class="wk-line draw" style="--len:980" d="M160,96 L1120,96"/>
+          <circle class="pulse-dot ai" r="4.5"><animateMotion dur="2.8s" repeatCount="indefinite" path="M160,96 L1120,96"/></circle>
+          <g class="wk-node" style="--d:.2s"><circle class="wk-dot" cx="160" cy="96" r="12"/><text class="wk-date" x="160" y="152" text-anchor="middle">2 DEC</text><text class="t-sub" x="160" y="188" text-anchor="middle">NSA: accelerate the</text><text class="t-sub" x="160" y="216" text-anchor="middle">move "immediately"</text></g>
+          <g class="wk-node" style="--d:.55s">
+            <image href="icons/aws.png" x="342" y="34" width="26" height="26" clip-path="url(#r-ico)"/><image href="icons/anthropic.png" x="373" y="34" width="26" height="26" clip-path="url(#r-ico)"/><image href="icons/apple-white.png" x="404" y="34" width="26" height="26"/><image href="icons/cloudflare.png" x="435" y="34" width="26" height="26"/><image href="icons/google-g.png" x="467" y="34" width="26" height="26"/><image href="icons/meta.png" x="498" y="34" width="26" height="26"/><image href="icons/microsoft.png" x="529" y="34" width="26" height="26"/><image href="icons/openai.png" x="560" y="34" width="26" height="26"/><image href="icons/oracle.png" x="591" y="34" width="26" height="26"/>
+            <circle class="wk-dot" cx="480" cy="96" r="12"/><text class="wk-date" x="480" y="152" text-anchor="middle">2 DEC</text><text class="t-sub" x="480" y="188" text-anchor="middle">Joint tech statement:</text><text class="t-sub" x="480" y="216" text-anchor="middle">upgrade as soon as possible</text>
+          </g>
+          <g class="wk-node" style="--d:.9s"><image href="icons/cloudflare.png" x="784" y="32" width="32" height="32"/><circle class="wk-dot" cx="800" cy="96" r="12"/><text class="wk-date" x="800" y="152" text-anchor="middle">3 DEC</text><text class="t-sub" x="800" y="188" text-anchor="middle">Cloudflare moves its deadline</text><text class="t-sub" x="800" y="216" text-anchor="middle">from 2029 to 2027</text></g>
+          <g class="wk-node" style="--d:1.25s"><image href="icons/anthropic.png" x="1084" y="32" width="32" height="32" clip-path="url(#r-ico)"/><image href="icons/openai.png" x="1124" y="32" width="32" height="32"/><circle class="sonar serious" cx="1120" cy="96" r="16"/><circle class="wk-dot key" cx="1120" cy="96" r="16"/><text class="wk-date" x="1120" y="152" text-anchor="middle">5 DEC</text><text class="t-sub" x="1120" y="188" text-anchor="middle">Anthropic and OpenAI:</text><text class="t-sub" x="1120" y="216" text-anchor="middle">our models found the flaws</text></g>
+          <text class="t-state" x="640" y="286" text-anchor="middle">ONE WEEK IN DECEMBER 2026</text>
+        </svg>
+      </div>
+    </figure>
+
+    <div class="sub">
+      <span class="num reveal">2.1</span>
+      <h3 class="reveal">What is known, and what is not.</h3>
+      <p class="reveal one"><span class="co" style="--c:#E0824B"><img src="icons/anthropic.png" alt="">Anthropic</span> and <span class="co" style="--c:#19C37D"><img src="icons/openai.png" alt="">OpenAI</span> confirmed the finding and <span class="kw-w">withheld the details</span>.</p>
+      <figure class="fig reveal">
+        <div class="board">
+          <div class="k"><h4><span class="badge good"><svg class="ico"><use href="#i-check"/></svg>Confirmed</span></h4><div class="tiles-s">
+            <div class="tile-s"><span class="co-pair"><img src="icons/anthropic.png" alt=""><img src="icons/openai.png" alt=""></span>Anthropic and OpenAI found it independently</div>
+            <div class="tile-s"><svg class="ico"><use href="#i-check"/></svg>The flaws are in the math itself</div>
+            <div class="tile-s"><svg class="ico"><use href="#i-check"/></svg>NIST post-quantum standards are not affected</div>
+            <div class="tile-s"><svg class="ico"><use href="#i-check"/></svg>No immediate, widespread threat</div>
+          </div></div>
+          <div class="u"><h4><span class="badge info"><svg class="ico"><use href="#i-q"/></svg>Not disclosed</span></h4><div class="tiles-s">
+            <div class="tile-s"><svg class="ico"><use href="#i-q"/></svg>Which algorithms</div>
+            <div class="tile-s"><svg class="ico"><use href="#i-q"/></svg>Whether it needs a quantum computer</div>
+            <div class="tile-s"><svg class="ico"><use href="#i-q"/></svg>What an attack costs</div>
+            <div class="tile-s"><svg class="ico"><use href="#i-q"/></svg>The method</div>
+          </div></div>
+          <div class="s"><h4><span class="badge warn"><svg class="ico"><use href="#i-alert"/></svg>Suspected by cryptographers</span></h4><div class="tiles-s">
+            <div class="tile-s"><svg class="ico"><use href="#i-alert"/></svg>256-bit elliptic curves: P-256, X25519, Ed25519</div>
+            <div class="tile-s"><svg class="ico"><use href="#i-alert"/></svg>A classical attack, with no quantum computer</div>
+          </div></div>
+        </div>
+        <figcaption>"No immediate, widespread threat" is the joint position of NSA, ONCD and CISA. The suspected column is expert guesswork, not a disclosure.</figcaption>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">2.2</span>
+      <h3 class="reveal">Frontier models today. Workhorse models next.</h3>
+      <p class="reveal one">The finding came from <span class="kw-w">unreleased models</span> inside <span class="co" style="--c:#E0824B"><img src="icons/anthropic.png" alt="">Anthropic</span> and <span class="co" style="--c:#19C37D"><img src="icons/openai.png" alt="">OpenAI</span>.</p>
+      <ul class="pts reveal">
+        <li>Capability moves down to <span class="kw-w">cheap, widely available models</span>.</li>
+        <li>Anthropic and OpenAI said it themselves: American labs are <span class="kw-w">not the only</span> research labs.</li>
+      </ul>
+      <figure class="fig reveal">
+        <div class="scroller">
+          <svg viewBox="0 0 1280 296" role="img" aria-label="Forecast: the capability moves from Anthropic and OpenAI frontier models to workhorse models (DeepSeek, Qwen, Z.ai, Kimi, MiniMax) to anyone">
+            <path class="flow fc" d="M396,130 L446,130" marker-end="url(#ah-warn)"/>
+            <path class="flow fc" d="M834,130 L880,130" marker-end="url(#ah-warn)"/>
+            <circle class="pulse-dot warn" r="4.5"><animateMotion dur="1.4s" repeatCount="indefinite" path="M396,130 L444,130"/></circle>
+            <circle class="pulse-dot warn" r="4.5"><animateMotion dur="1.4s" begin="0.5s" repeatCount="indefinite" path="M834,130 L878,130"/></circle>
+            <g class="df now" style="--d:.15s"><rect x="20" y="32" width="376" height="196" rx="14"/><image href="icons/anthropic.png" x="44" y="54" width="30" height="30" clip-path="url(#r-ico)"/><image href="icons/openai.png" x="82" y="54" width="30" height="30"/><text class="t-node" x="44" y="118">Frontier models</text><text class="t-sub" x="44" y="152">unreleased, at Anthropic &amp; OpenAI</text><text class="t-state" x="44" y="198">NOW</text></g>
+            <g class="df" style="--d:.5s"><rect x="452" y="32" width="376" height="196" rx="14"/><image href="icons/deepseek.png" x="476" y="54" width="30" height="30"/><image href="icons/qwen-tile.png" x="514" y="54" width="30" height="30" clip-path="url(#r-ico)"/><image href="icons/zai.png" x="552" y="54" width="30" height="30" clip-path="url(#r-ico)"/><image href="icons/kimi-white.png" x="590" y="54" width="30" height="30"/><image href="icons/minimax.png" x="628" y="54" width="30" height="30" clip-path="url(#r-ico)"/><text class="t-node" x="476" y="118">Workhorse models</text><text class="t-sub" x="476" y="152">cheap, fast, behind every API</text><text class="t-state" x="476" y="198">NEXT</text></g>
+            <g class="df" style="--d:.85s"><rect x="884" y="32" width="376" height="196" rx="14"/><text class="t-node" x="908" y="118">Anyone</text><text class="t-sub" x="908" y="152">attack tooling on commodity models</text><text class="t-state" x="908" y="198">AFTER</text></g>
+            <text class="t-sub" x="640" y="272" text-anchor="middle">the cost of the same analysis falls over time</text>
+          </svg>
+        </div>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">2.3</span>
+      <h3 class="reveal">Every date just moved to 2027.</h3>
+      <p class="reveal">Plans built around a 2030s quantum date are <span class="kw-w">out of date</span>. <span class="co" style="--c:#4285F4"><img src="icons/google-g.png" alt="">Google</span>, <span class="co" style="--c:#E0824B"><img src="icons/anthropic.png" alt="">Anthropic</span>, <span class="co" style="--c:#19C37D"><img src="icons/openai.png" alt="">OpenAI</span>, and <span class="co" style="--c:#F38020"><img src="icons/cloudflare.png" alt="">Cloudflare</span> all have <span class="kw-w">deadlines landing in 2027</span>.</p>
+      <figure class="fig reveal">
+        <div class="scroller">
+          <svg viewBox="0 0 1280 390" role="img" aria-label="Deadlines now landing in 2027: NSA acquisitions 1 January, Google Chrome 15 March, Anthropic and OpenAI first half, Cloudflare moved from 2029 to 2027">
+            <line class="grid" x1="504" y1="24" x2="504" y2="332"/><line class="grid" x1="742" y1="24" x2="742" y2="332"/><line class="grid" x1="980" y1="24" x2="980" y2="332"/><line class="grid" x1="1218" y1="24" x2="1218" y2="332"/>
+            <line class="axisl" x1="504" y1="332" x2="1218" y2="332"/>
+            <text class="tick" x="504" y="366" text-anchor="middle">2027</text><text class="tick" x="742" y="366" text-anchor="middle">2028</text><text class="tick" x="980" y="366" text-anchor="middle">2029</text><text class="tick" x="1218" y="366" text-anchor="middle">2030</text>
+            <text class="dt-row" x="20" y="72">NSA: new NSS acquisitions</text>
+            <circle class="sonar blue" cx="504" cy="64" r="10"/><circle class="dt-new pop" style="--d:.3s" cx="504" cy="64" r="10"/><text class="dt-val pop" style="--d:.3s" x="526" y="71">1 Jan 2027</text>
+            <image href="icons/google-g.png" x="20" y="130" width="28" height="28"/><text class="dt-row" x="58" y="152">Google Chrome: distrusts P-256 CA keys</text>
+            <circle class="sonar blue" style="animation-delay:.4s" cx="552" cy="144" r="10"/><circle class="dt-new pop" style="--d:.5s" cx="552" cy="144" r="10"/><text class="dt-val pop" style="--d:.5s" x="574" y="151">15 Mar 2027</text>
+            <image href="icons/anthropic.png" x="20" y="210" width="28" height="28" clip-path="url(#r-ico)"/><image href="icons/openai.png" x="54" y="210" width="28" height="28"/><text class="dt-row" x="92" y="232">Anthropic &amp; OpenAI: own systems</text>
+            <path class="dt-arrow draw" style="--len:560;--d:.7s" d="M1194,224 L644,224" marker-end="url(#ah-ink)"/>
+            <circle class="pulse-dot blue" r="4.5"><animateMotion dur="2s" begin="1.2s" repeatCount="indefinite" path="M1194,224 L646,224"/></circle>
+            <text class="dt-was" x="1194" y="206" text-anchor="end">was several years out</text>
+            <rect class="dt-bar pop" style="--d:1.1s" x="504" y="213" width="120" height="22" rx="5"/><text class="dt-val pop" style="--d:1.1s" x="504" y="200">first half of 2027</text>
+            <image href="icons/cloudflare.png" x="20" y="290" width="28" height="28"/><text class="dt-row" x="58" y="312">Cloudflare: fully post-quantum</text>
+            <circle class="dt-old" cx="980" cy="304" r="10"/><text class="dt-was" x="980" y="280" text-anchor="middle">was 2029</text>
+            <path class="dt-arrow draw" style="--len:230;--d:1.2s" d="M964,304 L760,304" marker-end="url(#ah-ink)"/>
+            <circle class="pulse-dot blue" r="4.5"><animateMotion dur="1.6s" begin="1.7s" repeatCount="indefinite" path="M964,304 L762,304"/></circle>
+            <circle class="sonar blue" style="animation-delay:.9s" cx="740" cy="304" r="10"/><circle class="dt-new pop" style="--d:1.7s" cx="740" cy="304" r="10"/><text class="dt-val pop" style="--d:1.7s" x="740" y="280" text-anchor="middle">end of 2027</text>
+          </svg>
+        </div>
+        <figcaption>Often confused with this: Anthropic's separate lattice research describes a theoretical quantum attack on the math behind two new standards. It needs a quantum computer that does not exist, and Anthropic and OpenAI say it is unrelated.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- 3. THE QUANTUM PROBLEM -->
+<section class="sec" id="quantum" data-sec>
+  <div class="wrap">
+    <p class="kicker reveal">The quantum problem</p>
+    <h2 class="reveal">A big enough quantum computer breaks RSA and elliptic curves outright.</h2>
+    <p class="lead reveal one">Today's encryption depends on a problem normal computers cannot reverse in any useful time.</p>
+      <ul class="pts big reveal">
+        <li>A quantum computer does not just guess faster.</li>
+        <li><span class="kw-w">Shor's algorithm</span> finds the hidden pattern and <span class="kw-w">solves the problem directly</span>.</li>
+        <li>The machine it needs <span class="kw-w">keeps getting smaller</span>.</li>
+      </ul>
+    <figure class="fig reveal" data-anim="chart">
+      <div class="chart-head"><h4>Qubits needed to break RSA-2048</h4><span class="small" style="color:var(--muted)">Published estimates, log scale</span></div>
+      <div class="scroller"><svg id="qchart" viewBox="0 0 1280 540" role="img" aria-label="Line chart: estimated qubits to break RSA-2048 fell from about 20 million in 2019 to 22,593 cat qubits in October 2026"></svg></div>
+      <details class="tableview"><summary>View as table</summary><table id="qtable"></table></details>
+      <figcaption><b class="cap-lead">About <span class="kw-w">200 times fewer</span> physical qubits in seven years.</b>
+      <ul class="pts">
+        <li>The October 2026 figure counts cat qubits, a different qubit design, so it is not a like-for-like comparison.</li>
+        <li><span class="kw-w">Elliptic curves</span> need <span class="kw-w">fewer qubits</span> than RSA-2048, and most stacks run on them.</li>
+      </ul></figcaption>
+    </figure>
+
+    <div class="sub">
+      <span class="num reveal">3.1</span>
+      <h3 class="reveal">What breaks. What holds. What replaces it.</h3>
+      <p class="reveal one"><span class="kw-w">Classical public-key algorithms break</span>, <span class="kw-g">symmetric ones hold</span>, and <span class="kw-g">NIST post-quantum standards</span> replace the broken layer.</p>
+      <ul class="pts reveal">
+        <li><b>Breaks:</b> classical <span class="kw-w">key exchange</span>, <span class="kw-w">signatures</span>, and <span class="kw-w">certificates</span>.</li>
+        <li><b>Holds:</b> <span class="kw-g">symmetric encryption and hashes</span>, which only need larger sizes.</li>
+        <li><b>New (post-quantum):</b> <span class="kw-g">standardized replacements</span> built on lattices, hashes, and error-correcting codes.</li>
+      </ul>
+      <figure class="fig reveal">
+        <div class="split tri">
+          <div>
+            <span class="badge crit"><svg class="ico"><use href="#i-alert"/></svg>Breaks</span>
+            <div class="chips"><span class="chip strike" style="--i:0">RSA</span><span class="chip strike" style="--i:1">ECDH</span><span class="chip strike" style="--i:2">ECDSA</span><span class="chip strike" style="--i:3">Ed25519</span><span class="chip strike" style="--i:4">X25519</span></div>
+            <p class="small">Every <span class="kw-w">TLS handshake</span>, <span class="kw-w">SSH session</span>, certificate, <span class="kw-w">JWT signature</span> and signed release uses at least one.</p>
+          </div>
+          <div>
+            <span class="badge good"><svg class="ico"><use href="#i-check"/></svg>Holds</span>
+            <div class="chips"><span class="chip hold" style="--i:0">AES-256</span><span class="chip hold" style="--i:1">SHA-2</span><span class="chip hold" style="--i:2">HMAC</span></div>
+            <p class="small">Data encrypted at rest with <span class="kw-g">AES-256 is already safe</span>. The exposure is the <span class="kw-w">public-key layer</span> wrapped around it.</p>
+          </div>
+          <div>
+            <span class="badge info"><svg class="ico"><use href="#i-plus"/></svg>New (post-quantum)</span>
+            <div class="chips"><span class="chip new" style="--i:0">ML-KEM</span><span class="chip new" style="--i:1">ML-DSA</span><span class="chip new" style="--i:2">SLH-DSA</span><span class="chip new" style="--i:3">LMS / XMSS</span><span class="chip new" style="--i:4">HQC</span></div>
+            <p class="small">NIST replacements for key exchange and signatures. <span class="kw-g">Hybrid X25519MLKEM768</span> pairs ML-KEM with X25519 today.</p>
+          </div>
+        </div>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">3.2</span>
+      <h3 class="reveal">When: Q-day arrives in 2029 at the earliest.</h3>
+      <p class="reveal one"><b>Q-day</b> is the day a quantum computer becomes capable of breaking classical <span class="kw-w">RSA and elliptic-curve encryption</span> in practice.</p>
+      <ul class="pts reveal">
+        <li><b>The window:</b> credible estimates put Q-day between 2029 and the mid 2030s, and a <span class="kw-w">nation-state break</span> will <span class="kw-w">not be announced</span>.</li>
+        <li><b>The deadlines:</b> <span class="kw-w">government mandates</span> land before and inside that window, setting the schedule for the vendors and libraries you depend on.</li>
+      </ul>
+      <figure class="fig reveal">
+        <div class="scroller">
+          <svg viewBox="0 0 1280 392" role="img" aria-label="Q-day window from 2029 to 2035, with deadlines on 1 January 2027, 2030, 31 December 2030 and 31 December 2031">
+            <rect class="qwin qwin-band" x="415" y="232" width="690" height="50" rx="8"/>
+            <text class="t-label" x="760" y="264" text-anchor="middle">Q-DAY WINDOW</text>
+            <line class="axisl" x1="70" y1="282" x2="1220" y2="282"/>
+            <g class="tick" text-anchor="middle"><text x="70" y="316">2026</text><text x="185" y="316">2027</text><text x="300" y="316">2028</text><text x="415" y="316">2029</text><text x="530" y="316">2030</text><text x="645" y="316">2031</text><text x="760" y="316">2032</text><text x="875" y="316">2033</text><text x="990" y="316">2034</text><text x="1105" y="316">2035</text><text x="1220" y="316">2036</text></g>
+            <text class="pin-t" x="415" y="362">2029: earliest credible estimate</text>
+            <text class="pin-t" x="1105" y="362" text-anchor="end">early-to-mid 2030s: more likely</text>
+            <g class="qpin" style="--d:.35s"><line class="pin" x1="185" y1="98" x2="185" y2="282"/><text class="pin-d" x="197" y="114">1 Jan 2027</text><text class="pin-t" x="197" y="140">new NSS acquisitions</text></g>
+            <g class="qpin" style="--d:.65s"><line class="pin" x1="530" y1="164" x2="530" y2="232"/><text class="pin-d" x="518" y="180" text-anchor="end">2030</text><text class="pin-t" x="518" y="206" text-anchor="end">legacy NSS phased out</text></g>
+            <g class="qpin" style="--d:.95s"><line class="pin" x1="645" y1="98" x2="645" y2="232"/><text class="pin-d" x="633" y="114" text-anchor="end">31 Dec 2030</text><text class="pin-t" x="633" y="140" text-anchor="end">federal key exchange</text></g>
+            <g class="qpin" style="--d:1.25s"><line class="pin" x1="760" y1="26" x2="760" y2="232"/><text class="pin-d" x="748" y="42" text-anchor="end">31 Dec 2031</text><text class="pin-t" x="748" y="68" text-anchor="end">federal signatures (EO 14412)</text></g>
+          </svg>
+        </div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- 4. THE ATTACKS -->
+<section class="sec" id="attacks" data-sec>
+  <div class="wrap">
+    <p class="kicker reveal">The attacks</p>
+    <h2 class="reveal">Six attacks. Two have already started.</h2>
+    <p class="lead reveal">Each bar runs from 2026 to 2035. The line marks 2029, the <span class="kw-w">earliest credible Q-day</span>.</p>
+    <figure class="fig reveal">
+      <div class="legend">
+        <span><i style="background:rgba(236,131,90,.38)"></i>Attacker collecting, nothing readable yet</span>
+        <span><i style="background:rgba(208,59,59,.62)"></i>Data readable or signatures forgeable</span>
+        <span><i style="background:rgba(250,178,25,.26)"></i>Possible now, extent unknown</span>
+      </div>
+      <div class="atk" id="atk"></div>
+    </figure>
+
+    <div class="sub">
+      <span class="num reveal">4.1</span>
+      <h3 class="reveal">Harvest now, decrypt later.</h3>
+      <p class="reveal one">Attackers <span class="kw-w">save your encrypted traffic</span> today and wait for the <span class="kw-w">break</span>.</p>
+      <ul class="pts reveal">
+        <li>No quantum computer is big enough yet, and that does <span class="kw-w">not buy you time</span>.</li>
+        <li>If your data must stay secret for ten years, <span class="kw-w">it is already exposed</span>.</li>
+        <li><b><span class="kw-w">The clock started</span> when attackers began saving traffic</b>, not when a quantum computer gets built.</li>
+        <li><span class="kw-g">Switch the key exchange</span> below and replay it.</li>
+      </ul>
+      <figure class="fig reveal" data-anim="hndl">
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="Key exchange">
+            <button type="button" data-mode="classical" aria-pressed="true">Classical X25519</button>
+            <button type="button" data-mode="hybrid" aria-pressed="false">Hybrid X25519MLKEM768</button>
+          </div>
+          <button type="button" class="btn" id="hndl-replay">Replay</button>
+          <span id="hndl-pill" class="badge"><svg class="ico"><use href="#i-lock"/></svg><span>Sealed</span></span>
+          <div class="stats">
+            <div class="stat"><div class="label">Sessions copied</div><div class="value" id="hndl-n">0</div></div>
+            <div class="stat"><div class="label">Readable by the attacker</div><div class="value" id="hndl-m">0</div></div>
+          </div>
+        </div>
+        <div class="scroller">
+          <svg id="hndl-svg" viewBox="0 0 1280 560" role="img" aria-labelledby="hndl-cap">
+            <text x="640" y="64" text-anchor="middle" class="t-sub">encrypted session: TLS, SSH, VPN</text>
+            <line class="wire" x1="260" y1="142" x2="1020" y2="142"/>
+            <g class="box"><rect x="20" y="88" width="240" height="108" rx="14"/><text class="t-node" x="140" y="134" text-anchor="middle">Client</text><text class="t-sub" x="140" y="168" text-anchor="middle">laptop, CI, service</text></g>
+            <g class="box"><rect x="1020" y="88" width="240" height="108" rx="14"/><text class="t-node" x="1140" y="134" text-anchor="middle">Your service</text><text class="t-sub" x="1140" y="168" text-anchor="middle">API, SSH host, VPN</text></g>
+            <line class="tapline" x1="640" y1="150" x2="640" y2="288"/>
+            <circle class="sonar serious" cx="640" cy="142" r="7"/>
+            <circle class="tap" cx="640" cy="142" r="7"/>
+            <text class="t-sub" x="658" y="226">copied in transit</text>
+            <rect class="store" x="370" y="290" width="540" height="146" rx="14"/>
+            <text class="t-label" x="392" y="324">ATTACKER'S STORAGE</text>
+            <g id="hndl-store"></g>
+            <g id="hndl-packets"></g>
+            <rect class="qwin" x="456.7" y="488" width="733.3" height="24" rx="5"/>
+            <text class="t-win" x="823" y="468" text-anchor="middle">Q-DAY WINDOW: 2029 AT THE EARLIEST</text>
+            <line class="axisl" x1="90" y1="500" x2="1190" y2="500"/>
+            <g id="hndl-cursor"><path d="M0,486 l-8,-12 h16 z"/><line x1="0" y1="486" x2="0" y2="516"/></g>
+          </svg>
+        </div>
+        <p class="caption" id="hndl-cap" aria-live="polite"></p>
+        <ol class="steps">
+          <li><b>Record</b>Store the handshake and the encrypted data. Nothing is readable.</li>
+          <li><b>Break the handshake</b>Shor's algorithm turns its public values into the private key.</li>
+          <li><b>Rebuild the session key</b>The private key gives the same secret both sides agreed on.</li>
+          <li><b>Decrypt</b>AES is never broken. The attacker <span class="kw-w">simply holds its key</span>.</li>
+        </ol>
+        <figcaption>TLS 1.3 uses a fresh key per connection, so the attacker pays once per recorded session. Old RSA key transport is worse: <span class="kw-w">one broken server key</span> opens every session ever recorded with it.</figcaption>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">4.2</span>
+      <h3 class="reveal">Is your data already exposed?</h3>
+      <p class="reveal one">Mosca's rule tells you whether traffic you send today is <span class="kw-w">exposed</span>.</p>
+      <ul class="pts reveal">
+        <li>Add the years your data must stay secret to the years your migration takes.</li>
+        <li>If that is more than the years until Q-day, <span class="kw-w">you are exposed</span>.</li>
+      </ul>
+      <figure class="fig reveal" id="mosca">
+        <div class="sliders">
+          <label><span>Data must stay secret <output id="mx-o"></output></span><input type="range" id="mx" min="0" max="25" value="10"></label>
+          <label><span>Migration takes <output id="my-o"></output></span><input type="range" id="my" min="0" max="10" value="2"></label>
+          <label><span>Q-day arrives in <output id="mz-o"></output></span><input type="range" id="mz" min="1" max="15" value="3"></label>
+        </div>
+        <div class="mo-track"><div class="mo-y" id="mo-y"></div><div class="mo-x" id="mo-x"></div><div class="mo-exp" id="mo-exp"></div><div class="mo-q" id="mo-q"></div></div>
+        <div class="strip-axis"><span>today</span><span>+35 years</span></div>
+        <div class="legend" style="margin:12px 0 0">
+          <span><i style="background:#184f95"></i>Migration</span>
+          <span><i style="background:#3987e5"></i>Secrecy period</span>
+          <span><i style="background:#d03b3b"></i>Exposed after Q-day</span>
+          <span><i style="background:#f0efec;width:2px;height:14px"></i>Q-day</span>
+        </div>
+        <p class="caption" id="mo-msg" aria-live="polite"></p>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">4.3</span>
+      <h3 class="reveal">Signature forgery.</h3>
+      <p class="reveal one">Once a public key gives up its private key, an attacker <span class="kw-w">signs as you</span>.</p>
+      <ul class="pts reveal">
+        <li>A public key is public by design, so every copy is <span class="kw-w">a target</span>.</li>
+        <li>The result: <span class="kw-w">fake updates</span>, <span class="kw-w">fake servers</span>, <span class="kw-w">fake tokens</span>.</li>
+        <li>Keys baked into shipped software and hardware are the <span class="kw-w">hardest to replace</span>.</li>
+      </ul>
+      <figure class="fig reveal">
+        <div class="scroller">
+          <svg viewBox="0 0 1280 256" role="img" aria-label="A public key yields its private key, which signs a fake update that a device accepts">
+            <path class="fg-arrow" d="M300,128 L334,128" marker-end="url(#ah-crit)"/>
+            <path class="fg-arrow" d="M622,128 L656,128" marker-end="url(#ah-crit)"/>
+            <path class="fg-arrow" d="M944,128 L978,128" marker-end="url(#ah-crit)"/>
+            <circle class="pulse-dot qc" r="4.5"><animateMotion dur="1.3s" repeatCount="indefinite" path="M300,128 L332,128"/></circle>
+            <circle class="pulse-dot qc" r="4.5"><animateMotion dur="1.3s" begin="0.4s" repeatCount="indefinite" path="M622,128 L654,128"/></circle>
+            <circle class="pulse-dot qc" r="4.5"><animateMotion dur="1.3s" begin="0.8s" repeatCount="indefinite" path="M944,128 L976,128"/></circle>
+            <g class="fg" style="--d:.15s"><rect x="16" y="44" width="284" height="168" rx="14"/><text class="t-node" x="36" y="96">Public key</text><text class="t-sub" x="36" y="134">in every client and device</text><text class="t-state" x="36" y="178">PUBLIC BY DESIGN</text></g>
+            <g class="fg bad" style="--d:.55s"><rect x="338" y="44" width="284" height="168" rx="14"/><text class="t-node" x="358" y="96">Private key</text><text class="t-sub" x="358" y="134">derived by the attacker</text><text class="t-state" x="358" y="178">SHOR'S ALGORITHM</text></g>
+            <g class="fg bad" style="--d:.95s"><rect x="660" y="44" width="284" height="168" rx="14"/><text class="t-node" x="680" y="96">Fake update</text><text class="t-sub" x="680" y="134">carries a valid signature</text><text class="t-state" x="680" y="178">SIGNED AS YOU</text></g>
+            <g class="fg bad end" style="--d:1.35s"><rect x="982" y="44" width="282" height="168" rx="14"/><text class="t-node" x="1002" y="96">Device installs it</text><text class="t-sub" x="1002" y="134">the check passes</text><text class="t-state" x="1002" y="178">NOTHING LOOKS WRONG</text></g>
+          </svg>
+        </div>
+        <figcaption>The usual plan assumed forgery needs a quantum computer. The Anthropic and OpenAI findings put that in doubt for some algorithms, which is why Google Chrome <span class="kw-w">stops trusting</span> certificate authority keys on <span class="kw-w">ECDSA P-256</span> from <span class="kw-w">15 March 2027</span>.</figcaption>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">4.4</span>
+      <h3 class="reveal">Quantum brute force.</h3>
+      <p class="reveal one">This is the smallest risk on the list.</p>
+      <ul class="pts reveal">
+        <li>On paper, Grover's algorithm halves the strength of a symmetric key: AES-128 to 64 bits, AES-256 to 128.</li>
+        <li>In practice the attack runs poorly in parallel, and NIST expects AES-128 to stay secure for decades.</li>
+        <li><span class="kw-g">Use AES-256 anyway</span>. It costs almost nothing.</li>
+      </ul>
+      <figure class="fig reveal">
+        <div class="legend"><span><i style="background:#52514e"></i>Strength today</span><span><i style="background:#3987e5"></i>Strength against Grover's algorithm, on paper</span></div>
+        <div class="gv">
+          <div class="gv-row"><span class="alg">AES-128</span><span class="who">today</span><div class="gv-track"><div class="gv-bar now" style="--w:42%;--d:.15s"></div><span class="gv-val">128 bits</span></div><span></span></div>
+          <div class="gv-row"><span></span><span class="who">quantum computer</span><div class="gv-track"><div class="gv-bar q" style="--w:21%;--d:.5s"></div><span class="gv-val">64 bits</span></div><span class="badge warn" style="--bd:.95s"><svg class="ico"><use href="#i-alert"/></svg>Thin on paper</span></div>
+          <div class="gv-sep"></div>
+          <div class="gv-row"><span class="alg">AES-256</span><span class="who">today</span><div class="gv-track"><div class="gv-bar now" style="--w:84%;--d:.75s"></div><span class="gv-val">256 bits</span></div><span></span></div>
+          <div class="gv-row"><span></span><span class="who">quantum computer</span><div class="gv-track"><div class="gv-bar q" style="--w:42%;--d:1.1s"></div><span class="gv-val">128 bits</span></div><span class="badge good" style="--bd:1.45s"><svg class="ico"><use href="#i-check"/></svg>Holds</span></div>
+        </div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- 5. THE SOLUTION -->
+<section class="sec" id="solution" data-sec>
+  <div class="wrap">
+    <p class="kicker reveal">The solution</p>
+    <h2 class="reveal">Move key exchange to hybrid post-quantum now. Re-key signing roots next.</h2>
+    <p class="lead reveal one"><span class="kw-g">Post-quantum cryptography</span> is new math that runs on the servers, laptops, and phones <span class="kw-g">you already have</span>.</p>
+      <ul class="pts big reveal">
+        <li>It does not run on quantum computers.</li>
+        <li><span class="kw-g">Key exchange goes first</span>, because encrypted traffic is <span class="kw-w">being saved today</span>.</li>
+        <li>Run <code>/pq-migrate</code> to <span class="kw-g">find every classical hop</span> in your stack and <span class="kw-g">get the fix</span> for each, then <span class="kw-g">verify every hop</span> on the wire.</li>
+      </ul>
+
+    <div class="sub">
+      <span class="num reveal">5.1</span>
+      <h3 class="reveal">Run pq-migrate to find it and plan the fix.</h3>
+      <p class="reveal one">The skill sweeps your machine, repos and services, checks each connection <span class="kw-g">on the wire</span>, and gives you the <span class="kw-g">exact change</span> for every <span class="kw-w">classical algorithm</span> it finds.</p>
+      <ul class="pts reveal">
+        <li><b>Identify and report.</b> It <span class="kw-g">only observes</span>. It <span class="kw-g">never changes your machine</span>.</li>
+        <li><b>One cookbook per tool or service,</b> <span class="kw-g">168 of them</span>, each with its sources.</li>
+        <li><b>You roll out the fixes,</b> then run it again to <span class="kw-g">prove them</span>.</li>
+      </ul>
+      <figure class="fig reveal">
+        <img src="pq-migrate-hero.svg" alt="pq-migrate in the middle: it spots classical algorithms in OpenSSH, nginx, Node.js, Kubernetes, AWS load balancers and signing keys, and gives the post-quantum replacement for each" style="display:block;width:100%;height:auto;border-radius:12px">
+        <figcaption>Run <code>/pq-migrate</code> in Claude Code, pi, Codex or any agentic coding tool.</figcaption>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">5.2</span>
+      <h3 class="reveal">What each job moves to.</h3>
+      <p class="reveal">Each job swaps to a new algorithm. Keep the algorithm choice <span class="kw-g">in config, not code</span>, so the next swap is a config change.</p>
+      <figure class="fig reveal">
+        <div class="swap">
+          <div class="swap-row" style="--i:0"><span class="job">Key exchange</span><span class="from"><span class="x">X25519</span><span class="x">ECDH</span><span class="x">RSA</span></span><span class="arrow"></span><span class="to"><b>X25519MLKEM768</b><small>hybrid. NSS: ML-KEM-1024</small></span></div>
+          <div class="swap-row" style="--i:1"><span class="job">Signatures</span><span class="from"><span class="x">Ed25519</span><span class="x">ECDSA</span><span class="x">RSA</span></span><span class="arrow"></span><span class="to"><b>ML-DSA-65</b><small>or a hybrid. NSS: ML-DSA-87</small></span></div>
+          <div class="swap-row" style="--i:2"><span class="job">Firmware and code signing</span><span class="from"><span class="x">RSA</span><span class="x">ECDSA</span></span><span class="arrow"></span><span class="to"><b>ML-DSA or LMS/XMSS</b><small>LMS and XMSS are stateful. Keep the counter in an HSM.</small></span></div>
+          <div class="swap-row" style="--i:3"><span class="job">Symmetric encryption</span><span class="from"><span class="x">AES-128</span></span><span class="arrow"></span><span class="to"><b>AES-256</b><small>a size bump, not a new algorithm</small></span></div>
+          <div class="swap-row" style="--i:4"><span class="job">Hashing</span><span class="from"><span>SHA-256</span></span><span class="arrow"></span><span class="to"><b>SHA-256 holds</b><small>SHA-384/512 where mandated</small></span></div>
+        </div>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">5.3</span>
+      <h3 class="reveal">Technologies to audit across your stack.</h3>
+      <p class="reveal one"><span class="kw-w">Do not assume</span> your stack negotiates post-quantum cryptography until you <span class="kw-g">check every layer</span>.</p>
+      <ul class="pts reveal">
+        <li><b>A <span class="kw-w">pinned curve</span> or <span class="kw-w">KEX list</span></b> overrides any post-quantum default.</li>
+        <li><b>An <span class="kw-w">old base image</span></b> freezes an old TLS library across every container built from it.</li>
+        <li><b><span class="kw-w">TLS 1.2</span></b> has <span class="kw-w">no hybrid post-quantum groups</span> at all.</li>
+      </ul>
+      <figure class="fig reveal">
+        <div class="tiles" id="stack-grid"></div>
+        <figcaption><span class="kw-g">Audit every hop</span> end to end. A post-quantum edge does not protect a <span class="kw-w">classical CDN-to-origin</span> or <span class="kw-w">load-balancer-to-backend</span> connection.</figcaption>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">5.4</span>
+      <h3 class="reveal">Prove it on the wire.</h3>
+      <p class="reveal">A config line is <span class="kw-w">not proof</span>. Check what the connection <span class="kw-g">actually negotiated</span>.</p>
+      <figure class="fig reveal" data-anim="term">
+        <div class="term">
+          <div class="term-bar"><i></i><i></i><i></i><span>verify what you negotiate</span></div>
+          <div id="term-out"></div>
+        </div>
+        <div class="toolbar" style="margin:16px 0 0">
+          <button type="button" class="btn copy" data-label="Copy SSH check" data-copy="ssh -v user@host 2&gt;&amp;1 | grep 'kex: algorithm'">Copy SSH check</button>
+          <button type="button" class="btn copy" data-label="Copy TLS check" data-copy="openssl s_client -connect example.com:443 -tls1_3 -groups X25519MLKEM768 &lt;/dev/null 2&gt;&amp;1 | grep 'Negotiated TLS1.3 group'">Copy TLS check</button>
+        </div>
+        <figcaption><b class="cap-lead">Sample output from a host that passes.</b>
+      <ul class="pts">
+        <li><code>sntrup761x25519-sha512</code> also passes for SSH.</li>
+        <li>The TLS check needs OpenSSL 3.5+ on the client.</li>
+      </ul></figcaption>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">5.5</span>
+      <h3 class="reveal">How hybrid key exchange works.</h3>
+      <p class="reveal one">One classical secret and one post-quantum secret feed one session key.</p>
+      <ul class="pts reveal">
+        <li><span class="kw-g">The session holds</span> unless <span class="kw-w">both are broken</span>.</li>
+        <li>That covers a <span class="kw-w">quantum computer</span>, an <span class="kw-w">AI-found flaw</span>, and a flaw in the <span class="kw-w">new algorithm</span>.</li>
+        <li>Break each half below.</li>
+      </ul>
+      <figure class="fig reveal" id="hybrid">
+        <div class="scroller">
+          <svg viewBox="0 0 1280 430" role="img" aria-label="X25519 and ML-KEM-768 secrets combine into one session key">
+            <path class="flow fx" d="M460,114 C560,114 564,215 622,215"/>
+            <path class="flow fm" d="M460,316 C560,316 564,215 622,215"/>
+            <path class="flow fo" d="M758,215 L924,215" marker-end="url(#ah-good)"/>
+            <circle class="pulse-dot blue px" r="5"><animateMotion dur="1.7s" repeatCount="indefinite" path="M460,114 C560,114 564,215 622,215"/></circle>
+            <circle class="pulse-dot blue pm" r="5"><animateMotion dur="1.7s" begin="0.45s" repeatCount="indefinite" path="M460,316 C560,316 564,215 622,215"/></circle>
+            <circle class="pulse-dot out po" r="5"><animateMotion dur="1.4s" begin="0.8s" repeatCount="indefinite" path="M758,215 L922,215"/></circle>
+            <g class="hy-box bxg"><rect x="20" y="50" width="440" height="128" rx="16"/><text class="t-node" x="48" y="104">X25519</text><text class="t-sub" x="48" y="144">classical, 32-byte public key</text><text id="hy-sx" class="t-state" x="434" y="104" text-anchor="end">INTACT</text></g>
+            <g class="hy-box bmg"><rect x="20" y="252" width="440" height="128" rx="16"/><text class="t-node" x="48" y="306">ML-KEM-768</text><text class="t-sub" x="48" y="346">post-quantum, 1,184-byte public key</text><text id="hy-sm" class="t-state" x="434" y="306" text-anchor="end">INTACT</text></g>
+            <circle class="hy-node" cx="690" cy="215" r="68"/>
+            <text class="t-node" x="690" y="224" text-anchor="middle">combine</text>
+            <g class="hy-out"><rect x="930" y="143" width="330" height="144" rx="16"/><text class="t-sub" x="1095" y="194" text-anchor="middle">session key</text><text id="hy-out-label" class="t-big" x="1095" y="248" text-anchor="middle">Sealed</text></g>
+          </svg>
+        </div>
+        <div class="toolbar" style="margin:14px 0 0">
+          <button type="button" class="btn" data-break="x" aria-pressed="false">Break X25519 (quantum computer or AI-found attack)</button>
+          <button type="button" class="btn" data-break="m" aria-pressed="false">Break ML-KEM-768 (flaw in the new algorithm)</button>
+          <button type="button" class="btn" id="hy-reset">Reset</button>
+        </div>
+        <p class="caption" id="hy-msg" aria-live="polite"></p>
+        <figcaption><b class="cap-lead">The cost is size.</b>
+      <ul class="pts">
+        <li>The hybrid ClientHello is about 1.2 KB larger and often spans two packets.</li>
+        <li><span class="kw-w">Do not use pure</span> <code>MLKEM1024</code> in general-purpose clients: it is CNSA-only and fails against most servers.</li>
+      </ul></figcaption>
+      </figure>
+    </div>
+
+    <div class="sub">
+      <span class="num reveal">5.6</span>
+      <h3 class="reveal">Migration roadmap.</h3>
+      <p class="reveal"><span class="kw-g">Key exchange goes first</span> to <span class="kw-g">stop harvest-now collection</span>. Signing roots, certificates, and cleanup follow.</p>
+      <figure class="fig reveal">
+        <div class="scroller"><svg id="road" viewBox="0 0 1280 310" role="img" aria-label="Roadmap: key exchange now to Q1 2027, signing roots in 2027, certificates and cleanup 2028 to 2030"></svg></div>
+        <ul class="dates" id="road-dates"></ul>
+        <div class="phases">
+          <div><p class="when"><span class="sw" style="background:#3987e5"></span>Now to Q1 2027</p><h4>Key exchange</h4><ul><li>OpenSSL 3.5+ in every base image</li><li>Bump runtimes, remove curve pins</li><li>PQ policies on load balancers, and every hop behind the CDN</li></ul></div>
+          <div><p class="when"><span class="sw" style="background:#256abf"></span>2027</p><h4>Signing roots</h4><ul><li>ML-DSA release keys in an HSM or KMS</li><li>Updaters that trust both keys, then dual-sign</li><li>Pick LMS or ML-DSA before buying hardware</li></ul></div>
+          <div><p class="when"><span class="sw" style="background:#184f95"></span>2028 to 2030</p><h4>Certificates and cleanup</h4><ul><li>Merkle Tree Certificates through your CA</li><li>Require ML-DSA on update channels</li><li>Drop classical-only fallbacks</li></ul></div>
+        </div>
+        <figcaption>Signing dates are <span class="kw-w">moving up</span> as the AI findings are absorbed. Check vendor notices before you plan around the 2027 and 2028 phases.</figcaption>
+      </figure>
+    </div>
+
+    <div class="cta reveal">
+      <div>
+        <h3>Next: sweep your own machine and repos.</h3>
+        <p>Go back to your agent session and choose <b><span class="kw-g">Sweep</span></b>. It checks what you run, ranks what it finds <span class="kw-g">by exposure</span>, and walks you through <span class="kw-g">each fix</span>.</p>
+      </div>
+      <span class="badge info"><svg class="ico"><use href="#i-info"/></svg>Read-only until you approve a change</span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">ONCD, NSA and CISA joint statement, 2 Dec 2026</a></li>
+      <li><a href="https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/">NSA advisory, 2 Dec 2026</a></li>
+      <li><a href="https://www.anthropic.com/news/joint-statement-cryptography">Anthropic and OpenAI joint statement, 5 Dec 2026</a></li>
+      <li><a href="https://www.anthropic.com/news/joint-statement-post-quantum-cryptography">Joint statement on the post-quantum transition, 2 Dec 2026</a></li>
+      <li><a href="https://www.helpnetsecurity.com/2026/12/07/openai-anthropic-ai-models-cryptography-flaws/">Help Net Security</a></li>
+      <li><a href="https://thehackernews.com/2026/12/openai-and-anthropic-confirm.html">The Hacker News</a></li>
+      <li><a href="https://www.theregister.com/security/2026/12/02/nsa-pushes-post-quantum-cryptography-but-quantum-computers-not-the-cause/5314095">The Register</a></li>
+      <li><a href="https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF">CNSA 2.0 FAQ</a></li>
+      <li><a href="https://www.openssh.com/pq.html">OpenSSH post-quantum page</a></li>
+      <li><a href="https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-support/">Cloudflare PQC support matrix</a></li>
+    </ul>
+  </div>
+</footer>
+
+<div id="tip" class="tip" role="tooltip"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const NS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* tooltip */
+const tip = $('#tip');
+function showTip(node, html) {
+  tip.innerHTML = html; tip.classList.add('on');
+  const r = node.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  let x = r.left + r.width / 2 - tw / 2, y = r.top - th - 10;
+  x = Math.max(8, Math.min(x, innerWidth - tw - 8)); if (y < 8) y = r.bottom + 10;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => tip.classList.remove('on');
+function bindTip(node, html) {
+  ['mouseenter', 'focus'].forEach(e => node.addEventListener(e, () => showTip(node, html)));
+  ['mouseleave', 'blur'].forEach(e => node.addEventListener(e, hideTip));
+}
+
+/* 1: title resolves from hex */
+function scramble(h) {
+  if (RM) return;
+  const full = h.dataset.text, words = full.split(' '), HEX = '0123456789abcdef', D = 1400;
+  h.textContent = ''; h.setAttribute('aria-label', full);
+  const spans = words.map(() => { const s = document.createElement('span'); s.className = 'w'; s.setAttribute('aria-hidden', 'true'); h.append(s, ' '); return s; });
+  const total = full.replace(/ /g, '').length; let s0 = null, last = -1;
+  const f = ts => {
+    if (s0 === null) s0 = ts;
+    const p = Math.min((ts - s0) / D, 1), tick = Math.floor(ts / 45);
+    if (tick !== last || p === 1) {
+      last = tick; const k = p * total; let seen = 0;
+      words.forEach((wd, i) => { let o = ''; for (const ch of wd) { o += seen < k ? ch : HEX[Math.random() * 16 | 0]; seen++; } spans[i].textContent = o; });
+    }
+    if (p < 1) requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+}
+
+/* 3: estimates chart */
+const EST = [
+  { d: 2019.4, when: '2019', v: 2e7, est: 'about 20,000,000', unit: 'physical qubits', note: 'Gidney and Ekerå' },
+  { d: 2025.4, when: '2025', v: 1e6, est: 'under 1,000,000', unit: 'physical qubits', note: 'Gidney' },
+  { d: 2026.12, when: 'Feb 2026', v: 1e5, est: 'under 100,000', unit: 'physical qubits', note: 'As cited in the guide' },
+  { d: 2026.8, when: 'Oct 2026', v: 22593, est: '22,593', unit: 'cat qubits', note: 'Alice & Bob. A different qubit design.', cat: true },
+];
+let chartPath = null;
+function buildChart() {
+  const svg = $('#qchart'), W = 1280, H = 540, m = { l: 96, r: 320, t: 54, b: 64 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const X = d => m.l + (d - 2019) / 8 * pw, Y = v => m.t + (8 - Math.log10(v)) / 4 * ph;
+  svg.append(el('text', { class: 'tick', x: m.l, y: 26 }, 'Qubits needed'));
+  [[1e8, '100M'], [1e7, '10M'], [1e6, '1M'], [1e5, '100K'], [1e4, '10K']].forEach(([v, l]) => {
+    svg.append(el('line', { class: v === 1e4 ? 'axisl' : 'grid', x1: m.l, x2: m.l + pw, y1: Y(v), y2: Y(v) }));
+    svg.append(el('text', { class: 'tick', x: m.l - 14, y: Y(v) + 6, 'text-anchor': 'end' }, l));
+  });
+  [2019, 2021, 2023, 2025, 2027].forEach(y => svg.append(el('text', { class: 'tick', x: X(y), y: H - m.b + 34, 'text-anchor': 'middle' }, y)));
+  const d = EST.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ',' + Y(p.v).toFixed(1)).join(' ');
+  chartPath = el('path', { class: 'series', d }); svg.append(chartPath);
+  const len = chartPath.getTotalLength();
+  if (!RM) { chartPath.style.strokeDasharray = len; chartPath.style.strokeDashoffset = len; }
+  EST.forEach((p, i) => {
+    const x = X(p.d), y = Y(p.v);
+    if (p.cat) svg.append(el('circle', { class: 'sonar blue', cx: x, cy: y, r: 7.5 }));
+    svg.append(el('circle', { class: 'pt' + (p.cat ? ' cat' : ''), cx: x, cy: y, r: 7.5, style: '--i:' + i }));
+    const hit = el('circle', { class: 'hit', cx: x, cy: y, r: 22, tabindex: 0, 'aria-label': p.when + ': ' + p.est + ' ' + p.unit });
+    svg.append(hit); bindTip(hit, '<b>' + p.when + '</b><br>' + p.est + ' ' + p.unit + '<br><span style="color:#898781">' + p.note + '</span>');
+  });
+  const a = EST[0], z = EST[3];
+  svg.append(el('text', { class: 'dl', x: X(a.d) + 18, y: Y(a.v) - 38, style: '--i:0' }, 'about 20M physical qubits'));
+  svg.append(el('text', { class: 'dl2', x: X(a.d) + 18, y: Y(a.v) - 12, style: '--i:0' }, '2019'));
+  svg.append(el('text', { class: 'dl', x: X(z.d) + 20, y: Y(z.v) - 2, style: '--i:3' }, '22,593 cat qubits'));
+  svg.append(el('text', { class: 'dl2', x: X(z.d) + 20, y: Y(z.v) + 24, style: '--i:3' }, 'Oct 2026'));
+  $('#qtable').innerHTML = '<thead><tr><th>Published</th><th>Estimate</th><th>Unit</th><th>Note</th></tr></thead><tbody>' +
+    EST.map(p => '<tr><td>' + p.when + '</td><td class="num">' + p.est + '</td><td>' + p.unit + '</td><td>' + p.note + '</td></tr>').join('') + '</tbody>';
+}
+
+/* 4: attack map on one shared 2026 to 2035 axis */
+function buildAttacks() {
+  const A = [
+    ['Harvest now, decrypt later', 'Record sessions today. Decrypt them after the break.', 'Hybrid ML-KEM key exchange', [['col', 0, 33.33, 'recording'], ['hit', 33.33, 66.67, 'decrypting']]],
+    ['AI cryptanalysis', 'Models find flaws in the math. Frontier models now, workhorse models next.', 'Post-quantum algorithms, hybrids, agility', [['unk', 0, 100, 'started']]],
+    ['Flaws in the new algorithms', 'Post-quantum schemes are young. SIKE was broken on an ordinary computer in 2022.', 'Hybrids keep the classical half', [['unk', 0, 100, 'any time']]],
+    ['Live decryption', 'After Q-day, read classical connections in real time.', 'Hybrid ML-KEM key exchange', [['hit', 33.33, 66.67, 'reading live traffic']]],
+    ['Signature forgery', 'Turn a public key into its private key and sign as you.', 'ML-DSA. LMS or XMSS for firmware.', [['hit', 33.33, 66.67, 'forging']]],
+    ['Quantum brute force', "Grover's algorithm halves symmetric key strength on paper. The smallest risk here.", 'AES-256', [], 'no practical date'],
+  ], box = $('#atk');
+  A.forEach(([name, desc, fix, segs, none], i) => {
+    const row = document.createElement('div'); row.className = 'atk-row'; row.style.setProperty('--i', i);
+    const strip = segs.map(([k, a, w, label]) => '<div class="sg s-' + k + (label === 'recording' || label === 'started' ? ' live' : '') + '" style="--a:' + a + '%;--w:' + w + '%">' + label + '</div>').join('') + (none ? '<span class="strip-none">' + none + '</span>' : '');
+    row.innerHTML = '<div><h4><span class="n">0' + (i + 1) + '</span>' + name + '</h4><p>' + desc + '</p></div>' +
+      '<div class="atk-fix"><b>FIX</b>' + fix + '</div>' +
+      '<div><div class="strip" role="img" aria-label="' + name + ': ' + (none || segs.map(s => s[3]).join(', then ')) + '">' + strip + (none ? '' : '<span class="q"></span>') + '</div><div class="strip-axis"><span>2026</span><span>2035</span></div></div>';
+    box.append(row);
+  });
+}
+
+/* 4.1: harvest now, decrypt later */
+let hndlPlay = () => {};
+function initHndl() {
+  const svg = $('#hndl-svg'), pk = $('#hndl-packets'), st = $('#hndl-store'), cur = $('#hndl-cursor');
+  const cap = $('#hndl-cap'), nEl = $('#hndl-n'), mEl = $('#hndl-m'), pill = $('#hndl-pill');
+  const DUR = 13000, SPAWN = 620, TRAVEL = 1700, X0 = 274, X1 = 1006, Y = 142, TAP = 640, BREAK = 2029, MAX = 20;
+  const tx = y => 90 + (y - 2026) * 1100 / 9;
+  const slot = i => [398 + (i % 10) * 52, 362 + Math.floor(i / 10) * 42];
+  for (let y = 2026; y <= 2035; y++) {
+    svg.insertBefore(el('line', { class: 'tl-tick', x1: tx(y), x2: tx(y), y1: 494, y2: 506 }), cur);
+    svg.insertBefore(el('text', { class: 'tick', x: tx(y), y: 544, 'text-anchor': 'middle' }, y), cur);
+  }
+  const CAP = {
+    pre: '2026 to 2028: the attacker copies encrypted sessions. Nothing is readable yet.',
+    classical: 'Q-day: classical key exchange falls. Every stored session opens, including the ones recorded in 2026.',
+    hybrid: 'Q-day: the X25519 half falls. The ML-KEM-768 half holds, so the stored sessions stay sealed.',
+  };
+  let mode = 'classical', t0 = null, raf = 0, live = [], copies = [], last = -1e9, broken = false, timers = [];
+  const mk = () => {
+    const g = el('g', { class: 'pkt' });
+    g.append(el('rect', { class: 'shell', x: -19, y: -14, width: 38, height: 28, rx: 5 }), el('path', { class: 'shackle', d: 'M-4,-1.5 v-3.5 a4,4 0 0 1 8,0 v3.5' }), el('rect', { class: 'body', x: -7, y: -1.5, width: 14, height: 10, rx: 2 }));
+    return g;
+  };
+  const paint = g => { g.classList.remove('open', 'safe'); if (broken) g.classList.add(mode === 'classical' ? 'open' : 'safe'); };
+  const counts = () => { nEl.textContent = copies.length; mEl.textContent = copies.filter(c => c.g.classList.contains('open')).length; };
+  const setPill = () => {
+    const bad = broken && mode === 'classical';
+    pill.className = 'badge ' + (bad ? 'crit' : broken ? 'good' : '');
+    pill.innerHTML = '<svg class="ico"><use href="#' + (bad ? 'i-unlock' : 'i-lock') + '"/></svg><span>' + (bad ? 'Readable' : 'Sealed') + '</span>';
+  };
+  function reset() {
+    cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers = [];
+    pk.replaceChildren(); st.replaceChildren(); live = []; copies = []; t0 = null; last = -1e9; broken = false;
+    cap.textContent = CAP.pre; cur.setAttribute('transform', 'translate(' + tx(2026) + ',0)'); counts(); setPill();
+  }
+  function onBreak() {
+    broken = true; cap.textContent = CAP[mode]; setPill();
+    live.forEach(k => paint(k.g));
+    copies.forEach((c, i) => timers.push(setTimeout(() => { paint(c.g); counts(); }, i * 110)));
+  }
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    const t = now - t0, p = Math.min(t / DUR, 1), year = 2026 + p * 9;
+    cur.setAttribute('transform', 'translate(' + tx(year).toFixed(1) + ',0)');
+    if (!broken && year >= BREAK) onBreak();
+    if (p < 1 && t - last >= SPAWN) { last = t; const g = mk(); paint(g); pk.append(g); live.push({ g, t0: t, copied: false }); }
+    live = live.filter(k => {
+      const q = (t - k.t0) / TRAVEL; if (q >= 1) { k.g.remove(); return false; }
+      const x = X0 + (X1 - X0) * q; k.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + Y + ')');
+      if (!k.copied && x >= TAP) {
+        k.copied = true;
+        if (copies.length < MAX) { const [sx, sy] = slot(copies.length), g = mk(); paint(g); g.setAttribute('transform', 'translate(' + TAP + ',' + Y + ')'); st.append(g); copies.push({ g, t0: t, x: sx, y: sy, done: false }); counts(); }
+      }
+      return true;
+    });
+    copies.forEach(c => {
+      if (c.done) return;
+      const q = Math.min((t - c.t0) / 520, 1), e = 1 - Math.pow(1 - q, 3);
+      c.g.setAttribute('transform', 'translate(' + (TAP + (c.x - TAP) * e).toFixed(1) + ',' + (Y + (c.y - Y) * e).toFixed(1) + ')');
+      if (q >= 1) c.done = true;
+    });
+    if (p < 1 || live.length || copies.some(c => !c.done)) raf = requestAnimationFrame(frame);
+  }
+  function still() {
+    reset(); broken = true;
+    for (let i = 0; i < 14; i++) { const [sx, sy] = slot(i), g = mk(); paint(g); g.setAttribute('transform', 'translate(' + sx + ',' + sy + ')'); st.append(g); copies.push({ g, done: true }); }
+    cur.setAttribute('transform', 'translate(' + tx(2031) + ',0)'); cap.textContent = CAP[mode]; counts(); setPill();
+  }
+  hndlPlay = () => { if (RM) still(); else { reset(); raf = requestAnimationFrame(frame); } };
+  $$('[data-mode]').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.mode; $$('[data-mode]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); hndlPlay();
+  }));
+  $('#hndl-replay').addEventListener('click', () => hndlPlay());
+  reset();
+}
+
+/* 4.2: Mosca's rule */
+function initMosca() {
+  const S = 35, g = id => $('#' + id), yr = n => n + (n === 1 ? ' year' : ' years'), pc = n => (n / S * 100).toFixed(2) + '%';
+  const upd = () => {
+    const X = +g('mx').value, Y = +g('my').value, Z = +g('mz').value, T = X + Y, over = T - Z;
+    g('mx-o').textContent = yr(X); g('my-o').textContent = yr(Y); g('mz-o').textContent = yr(Z) + ' (' + (2026 + Z) + ')';
+    g('mo-y').style.width = pc(Y); g('mo-x').style.left = pc(Y); g('mo-x').style.width = pc(X);
+    g('mo-exp').style.left = pc(Z); g('mo-exp').style.width = pc(Math.max(0, over)); g('mo-q').style.left = pc(Z);
+    g('mo-msg').textContent = X + ' + ' + Y + ' = ' + T + ' years, and Q-day arrives in ' + Z + '. ' + (over > 0
+      ? 'Data you send today is exposed: ' + yr(Math.min(over, X)) + ' of its secrecy period fall after Q-day.'
+      : 'You finish with ' + yr(-over) + ' of margin, if the estimate holds.');
+  };
+  ['mx', 'my', 'mz'].forEach(id => g(id).addEventListener('input', upd)); upd();
+}
+
+/* 5: roadmap */
+function buildRoad() {
+  const svg = $('#road'), x = y => 80 + (y - 2026.75) / 4.5 * 1120;
+  const P = [['Now to Q1 2027: key exchange', 2026.93, 2027.25, 76], ['2027: signing roots', 2027, 2028, 134], ['2028 to 2030: certificates and cleanup', 2028, 2031, 192]];
+  const D = [
+    [2027.0, '1 Jan 2027', 'New National Security Systems acquisitions must comply.'],
+    [2027.2, 'Q1 2027', 'Google Chrome plans Merkle Tree Certificate bootstrapping. From 15 March it stops trusting CA keys on ECDSA P-256.'],
+    [2027.55, '2027', 'Microsoft moves Windows code signing to post-quantum.'],
+    [2029.0, '2029', 'Earliest credible estimate for Q-day.'],
+    [2031.0, '31 Dec 2030', 'Federal key exchange deadline. Signatures follow on 31 Dec 2031.'],
+  ];
+  [2027, 2028, 2029, 2030, 2031].forEach(y => {
+    svg.append(el('line', { class: 'grid', x1: x(y), x2: x(y), y1: 48, y2: 266 }));
+    svg.append(el('text', { class: 'tick', x: x(y), y: 34, 'text-anchor': 'middle' }, y));
+  });
+  P.forEach(([label, a, b, y], i) => {
+    svg.append(el('rect', { class: 'band b' + (i + 1), x: x(a), y, width: x(b) - x(a), height: 40, rx: 6, style: '--i:' + i }));
+    const inside = x(b) - x(a) > 460;
+    svg.append(el('text', { class: 'band-t', x: inside ? x(a) + 16 : x(b) + 14, y: y + 27 }, label));
+  });
+  svg.append(el('line', { class: 'axisl', x1: 80, x2: 1200, y1: 266, y2: 266 }));
+  const now = new Date(), yr = now.getFullYear() + (now - new Date(now.getFullYear(), 0, 1)) / (365.25 * 864e5);
+  if (yr > 2026.75 && yr < 2031.25) {
+    const g = el('g', { class: 'today' }); g.append(el('line', { x1: x(yr), x2: x(yr), y1: 56, y2: 266 }), el('circle', { class: 'sonar ink', cx: x(yr), cy: 56, r: 5 }), el('circle', { cx: x(yr), cy: 56, r: 4, fill: '#f0efec' }), el('text', { x: x(yr) - 10, y: 66, 'text-anchor': 'end' }, 'today')); svg.append(g);
+  }
+  const list = $('#road-dates');
+  D.forEach(([y, when, what], i) => {
+    const g = el('g', { class: 'mk', tabindex: 0, style: '--i:' + i, 'aria-label': when + ': ' + what });
+    g.append(el('circle', { cx: x(y), cy: 266, r: 16 }), el('text', { x: x(y), y: 272, 'text-anchor': 'middle' }, i + 1));
+    svg.append(g); bindTip(g, '<b>' + when + '</b><br>' + what);
+    const li = document.createElement('li'); li.innerHTML = '<span class="n">' + (i + 1) + '</span><div><b>' + when + '.</b> ' + what + '</div>'; list.append(li);
+  });
+}
+
+/* 5.1: hybrid combiner */
+function initHybrid() {
+  const root = $('#hybrid'), b = { x: false, m: false }, msg = $('#hy-msg');
+  const M = {
+    '00': 'Both halves intact. The session is sealed.',
+    '10': 'X25519 falls, to a quantum computer or an AI-found attack. ML-KEM-768 still holds, so the session stays sealed.',
+    '01': 'A flaw breaks ML-KEM-768. As long as X25519 still holds, the session stays sealed.',
+    '11': 'Both halves are broken. The session is exposed. This is the only case where a hybrid fails.',
+  };
+  const upd = () => {
+    root.classList.toggle('bx', b.x); root.classList.toggle('bm', b.m); root.classList.toggle('exposed', b.x && b.m);
+    msg.textContent = M[(+b.x) + '' + (+b.m)];
+    $('#hy-sx').textContent = b.x ? 'BROKEN' : 'INTACT'; $('#hy-sm').textContent = b.m ? 'BROKEN' : 'INTACT';
+    $('#hy-out-label').textContent = b.x && b.m ? 'Exposed' : 'Sealed';
+    $$('[data-break]', root).forEach(btn => btn.setAttribute('aria-pressed', String(b[btn.dataset.break])));
+  };
+  $$('[data-break]', root).forEach(btn => btn.addEventListener('click', () => { b[btn.dataset.break] = !b[btn.dataset.break]; upd(); }));
+  $('#hy-reset').addEventListener('click', () => { b.x = b.m = false; upd(); });
+  upd();
+}
+
+/* 5.2: technologies to audit across your stack */
+function buildStack() {
+  const S = [
+    ['OpenSSH', 'SSH', 'icons/tech-ssh.png', 'Check negotiated KEX on clients and hosts; remove pinned classical KexAlgorithms.'],
+    ['OpenSSL', 'TLS library', 'icons/tech-openssl.png', 'Check the linked OpenSSL version in images and binaries; older builds stay classical-only.'],
+    ['nginx', 'Reverse proxy', 'icons/tech-nginx.png', 'Audit ssl_ecdh_curve and ssl_conf_command; pinned classical curves override hybrid groups.'],
+    ['Go', 'Runtime', 'icons/tech-go.png', 'Audit crypto/tls versions, CurvePreferences pins, and GODEBUG overrides across services and proxies.'],
+    ['Node.js', 'Runtime', 'icons/tech-nodejs.png', 'Audit runtime versions and base images; older LTS images ship classical-only OpenSSL.'],
+    ['Python', 'Runtime', 'icons/tech-python.png', 'Audit the OpenSSL linked under ssl; requests, httpx, and cloud SDKs inherit it.'],
+    ['Rust (rustls)', 'Runtime', 'icons/tech-rust.png', 'Check which crypto provider is configured (aws-lc-rs vs classical ring) and hybrid group settings.'],
+    ['Java (JVM)', 'Runtime', 'icons/tech-java.png', 'Audit JDK versions and JSSE TLS config; older LTS releases have no post-quantum TLS.'],
+    ['Docker & images', 'Containers', 'icons/tech-docker.png', 'Audit base images (Alpine, Debian, Ubuntu, distroless) that pin older OpenSSL and runtimes.'],
+    ['Kubernetes', 'Cluster', 'icons/tech-kubernetes.png', 'Audit ingress controllers, service mesh mTLS, etcd transport TLS, and cluster signing keys.'],
+    ['HAProxy', 'Load balancer', 'icons/tech-haproxy.png', 'Audit ssl-default-bind-curves and ssl-default-server-curves on both frontend and backend hops.'],
+    ['Cloudflare', 'Edge & CDN', 'icons/cloudflare.png', 'Audit both visitor-to-edge and edge-to-origin TLS hops; edge PQ does not protect a classical origin.'],
+    ['AWS', 'Cloud', 'icons/aws.png', 'Audit CloudFront, ALB, and NLB listener security policies plus every origin and backend hop.'],
+    ['Google Cloud KMS', 'Cloud KMS', 'icons/google-g.png', 'Audit asymmetric KMS keys, signing pipelines, and load-balancer TLS policies.'],
+    ['Browsers', 'Web clients', 'icons/tech-chrome.png', 'Test real client handshakes and check firewalls or middleboxes for oversized ClientHello drops.'],
+    ['Tailscale', 'Mesh VPN', 'icons/tech-tailscale.png', 'Audit peer versions across the tailnet; hybrid transport requires updated peers on both ends.'],
+    ['WireGuard', 'Kernel VPN', 'icons/tech-wireguard.png', 'Standard handshakes are classical; audit peer configs for per-peer PresharedKey protection.'],
+    ['Vault, age & SOPS', 'Secrets', 'icons/tech-vault.png', 'Audit encrypted files, KMS keys, and vaults; migration requires PQ keys and re-encrypting secrets.'],
+  ], grid = $('#stack-grid');
+  S.forEach(([name, layer, img, note], idx) => {
+    const t = document.createElement('div'); t.className = 'tile'; t.style.setProperty('--i', idx);
+    t.innerHTML = '<div class="tile-top"><span class="tile-head"><img src="' + img + '" alt=""><b>' + name + '</b></span><span class="badge">' + layer + '</span></div><p>' + note + '</p>';
+    grid.append(t);
+  });
+}
+
+/* 5.4: terminal */
+let termPlay = () => {};
+function initTerm() {
+  const out = $('#term-out');
+  const L = [
+    ['cmd', "ssh -v user@host 2>&1 | grep 'kex: algorithm'"],
+    ['out', 'debug1: kex: algorithm: mlkem768x25519-sha256'],
+    ['cmd', 'openssl s_client -connect example.com:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep "Negotiated TLS1.3 group"'],
+    ['out', 'Negotiated TLS1.3 group: X25519MLKEM768'],
+  ];
+  const line = k => {
+    const d = document.createElement('div'); d.className = 't-' + k;
+    d.innerHTML = k === 'cmd' ? '<span class="p">$</span> <span class="c"></span>' : '<span class="c"></span><span class="badge good"><svg class="ico"><use href="#i-check"/></svg>post-quantum</span>';
+    out.append(d); return $('.c', d);
+  };
+  const full = () => { out.replaceChildren(); L.forEach(([k, t]) => { line(k).textContent = t; }); };
+  let run = 0;
+  termPlay = () => {
+    if (RM) return full();
+    const me = ++run; out.replaceChildren(); let i = 0;
+    const next = () => {
+      if (me !== run || i >= L.length) return;
+      const [k, t] = L[i++], c = line(k);
+      if (k === 'out') { c.textContent = t; return setTimeout(next, 650); }
+      let n = 0; const tick = () => { if (me !== run) return; c.textContent = t.slice(0, n += 2); if (n < t.length) setTimeout(tick, 14); else setTimeout(next, 320); }; tick();
+    };
+    next();
+  };
+  if (RM) full();
+}
+
+/* page chrome */
+function initChrome() {
+  const bar = $('#progress'), links = $$('#top-nav a'), secs = $$('[data-sec]');
+  const onScroll = () => { const h = document.documentElement; bar.style.transform = 'scaleX(' + Math.min(1, h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) + ')'; };
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  const nav = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) links.forEach(l => l.classList.toggle('on', l.getAttribute('href') === '#' + e.target.id));
+  }), { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach(s => nav.observe(s));
+  $$('.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.dataset.copy;
+    try { await navigator.clipboard.writeText(text); }
+    catch (_) { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    b.textContent = 'Copied'; setTimeout(() => { b.textContent = b.dataset.label; }, 1400);
+  }));
+}
+
+/* boot */
+scramble($('#hero-title')); buildChart(); buildAttacks(); initHndl(); initMosca(); buildRoad(); initHybrid(); buildStack(); initTerm(); initChrome();
+const ANIM = { chart: () => { if (chartPath) chartPath.style.strokeDashoffset = 0; }, hndl: () => hndlPlay(), term: () => termPlay() };
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; e.target.classList.add('in'); io.unobserve(e.target);
+}), { threshold: .08, rootMargin: '0px 0px -6% 0px' });
+$$('.reveal').forEach(n => io.observe(n));
+const ioA = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; ioA.unobserve(e.target); ANIM[e.target.dataset.anim]();
+}), { threshold: .35 });
+$$('[data-anim]').forEach(n => ioA.observe(n));
+})();
+</script>
+</body>
+</html>
