@@ -1,6 +1,6 @@
 # OpenSSH, SSH servers, Git over SSH
 
-As of: 2026-12-09
+As of: 2026-12-19
 Bucket: key-exchange
 
 Current OpenSSH already negotiates hybrid post-quantum key exchange. The work is finding old clients, pinned configs, and servers that are not OpenSSH.
@@ -16,6 +16,7 @@ Current OpenSSH already negotiates hybrid post-quantum key exchange. The work is
 ## Detect
 
 - `ssh -V` for the client version.
+- Windows servers announce `OpenSSH_for_Windows_<version>`. A `Win32-OpenSSH-GitHub` suffix marks the GitHub build.
 - `KexAlgorithms` lines in `~/.ssh/config`, `/etc/ssh/ssh_config*`, `/etc/ssh/crypto.conf` (macOS) and `/etc/ssh/sshd_config*`. `ssh -G <host>` shows the result after every `Include`.
 - Hosts to test: the ones the user names, plus in-scope SSH remote hosts. Extract hostnames locally and omit userinfo, paths and query strings.
 
@@ -33,16 +34,28 @@ ssh -Q key | grep -i mldsa                      # does this build have PQ signat
 - `classical`: `curve25519-sha256`, `ecdh-sha2-*`, `diffie-hellman-*`.
 - `unknown`: no connection. Key exchange finishes before login, so the line prints even when authentication fails.
 
+Measured 2026-12-19, before login, from an OpenSSH 10.2 client using the list in fix 3:
+
+| Server banner | Platform | ML-KEM | sntrup | Negotiated |
+| --- | --- | --- | --- | --- |
+| `OpenSSH_9.2p1 Debian-2+deb12u3` | Debian 12 | refused | accepted | `sntrup761x25519-sha512@openssh.com` |
+| `OpenSSH_9.2p1 Debian-2+deb12u5` | Debian 12 | refused | accepted | `sntrup761x25519-sha512` |
+| `OpenSSH_9.6p1 Ubuntu-3ubuntu13.20` | Ubuntu 24.04 | refused | accepted | `sntrup761x25519-sha512@openssh.com` |
+| `OpenSSH_for_Windows_9.5` | Windows in-box | refused | refused | `curve25519-sha256` |
+| `OpenSSH_for_Windows_10.4 Win32-OpenSSH-GitHub` | Windows, GitHub Preview | accepted | accepted | `mlkem768x25519-sha256` |
+
+A client that offers ML-KEM but not sntrup gets `curve25519-sha256` from all four 9.x servers.
+
 ## Fix
 
 1. `os` Client below 9.9. The engineer runs this: upgrade OpenSSH with the system package manager, or on macOS update the OS. Rollback: the previous package version. Never replace the system `ssh` binary with a source build. Versions 9.0 to 9.8 only have `sntrup761`, which GitLab and Bitbucket refuse (checked 8 December 2026). Versions 8.5 to 8.9 list sntrup after the classical methods, so they negotiate curve25519 even with GitHub.
 2. `local` Pinned `KexAlgorithms` in a client config: delete the line, or put the PQ algorithms first. Show the diff.
-3. `local` macOS system default. `/etc/ssh/crypto/apple.conf` puts `ecdh-sha2-nistp256` ahead of the post-quantum algorithms, so the client negotiates classical key exchange even on OpenSSH 10. Observed on Darwin 25.6 with OpenSSH 10.3. Do not edit the system file. Override it in `~/.ssh/config`, which is read first:
+3. `local` macOS system default. `/etc/ssh/crypto/apple.conf` puts `ecdh-sha2-nistp256` ahead of the post-quantum algorithms, so the client negotiates classical key exchange even on OpenSSH 10. Observed on Darwin 25.6 with OpenSSH 10.3. Fedora 44 needs the same override: its `DEFAULT` crypto policy lists ML-KEM first but leaves out sntrup, so OpenSSH 10.2 negotiates `curve25519-sha256` with the 9.x servers above. Do not edit the system file. Override it in `~/.ssh/config`, which is read first:
    ```
    Host *
-     KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512
+     KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
    ```
-   The `^` puts these at the head of the built-in default list and keeps the classical fallbacks after them.
+   The `^` puts these at the head of the built-in default list and keeps the classical fallbacks after them. Keep the `@openssh.com` name: some 9.x servers accept only that one. Put the block at the end of `~/.ssh/config` so a host block above it can still set its own `KexAlgorithms`.
 4. `os` Server you own. The engineer runs this: write `/etc/ssh/sshd_config.d/pq.conf`, run `sshd -t`, then reload. Keep a second session open while you do it. Rollback: delete `pq.conf`, run `sshd -t`, reload.
    ```
    KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256
@@ -51,6 +64,7 @@ ssh -Q key | grep -i mldsa                      # does this build have PQ signat
 5. `remote` Server that is not OpenSSH (Dropbear, libssh, Apache MINA SSHD in Gerrit, Go `x/crypto/ssh` below v0.38.0, appliance SSH): upgrade the product or ask the vendor for a date. Record it as `classical` with an owner.
 6. `key` Host, user and CA keys: OpenSSH 10.6 enables `ssh-mldsa44-ed25519` (10.6p2 for CA keys). Rotate once `ssh -Q key` lists it on both ends and your Git host accepts it. Keys made with the experimental type in 10.4 or 10.5 must be regenerated. For an SSH certificate authority (10.6p2+ on both ends), add the new CA beside the old one, reissue certificates, then retire the old CA. `[reported]` GitHub does not accept the type yet. macOS still ships 10.3, which has no post-quantum key type.
 7. `local` macOS, for post-quantum user keys: `brew install openssh` (10.6p2 on 9 December 2026) installs `ssh`, `ssh-keygen` and `ssh-agent` in `/opt/homebrew/bin` next to Apple's `/usr/bin/ssh`, which stays untouched. With `/opt/homebrew/bin` ahead of `/usr/bin` on `PATH`, `ssh` and Git over SSH use it. Rollback: `brew uninstall openssh`. Homebrew's `ssh` rejects Apple-only options such as `UseKeychain` unless `~/.ssh/config` starts with `IgnoreUnknown UseKeychain`. The launchd `ssh-agent` behind `SSH_AUTH_SOCK` is still Apple's 10.3 and may not load `ssh-mldsa44-ed25519` keys `[inferred]`, so do not rely on `AddKeysToAgent` for them. Apple's `/usr/bin/ssh` 10.3 stops with `Load key ...: unknown or unsupported key type` on an `ssh-mldsa44-ed25519` key, and cron, launchd and other minimal-`PATH` processes run that binary (seen on macOS 26.6, 9 December 2026). Keep the old key as a second `IdentityFile` under the new one, and keep it registered, until every automated caller uses the 10.6+ `ssh`. With `IdentitiesOnly yes` and only the new key, those callers get `Permission denied`.
+8. `os` Windows in-box OpenSSH 9.5, which refuses both ML-KEM and sntrup. The engineer runs this in an elevated PowerShell with console access available: `winget install Microsoft.OpenSSH.Preview`. Microsoft labels this build Preview. Measured 2026-12-19: 10.4 negotiates `mlkem768x25519-sha256`, and the installer repointed the existing `sshd` service to `C:\Program Files\OpenSSH\`. Update it with `winget upgrade Microsoft.OpenSSH.Preview`. Rollback `[inferred]`: `winget uninstall Microsoft.OpenSSH.Preview`, then `Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`.
 
 Before you make a post-quantum key for a host, check that the host accepts the type. A 10.6+ client prints the server's accepted signature types:
 
@@ -77,6 +91,7 @@ Rerun the `ssh -v` check for every host. The negotiated algorithm must be in the
 - https://www.openssh.com/pq.html
 - https://www.openssh.org/releasenotes.html
 - https://www.openssh.com/txt/release-9.9
+- https://github.com/PowerShell/Win32-OpenSSH/releases
 - https://www.openssh.com/txt/release-10.6p2
 - https://words.filippo.io/2025-state/
 - https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/00/
