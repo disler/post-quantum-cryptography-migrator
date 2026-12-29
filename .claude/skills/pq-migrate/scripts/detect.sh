@@ -55,9 +55,9 @@ case "$KERNEL" in
 esac
 # The repo pass needs these grep options. Some minimal greps lack them and would find nothing without an error.
 GREP_OK=1
-# Under `bash -s` the script arrives on stdin and $0 is the shell name, not a file, so skip the self-test.
-if [ -f "$0" ]; then
-  grep -rInHE --null -m1 --exclude-dir=.git --exclude='*.lock' -e 'pq-migrate' "$0" >/dev/null 2>&1 || GREP_OK=0
+# Under `bash -s` the script arrives on stdin, BASH_SOURCE is empty and $0 is the shell, so skip the self-test.
+if [ -n "${BASH_SOURCE[0]:-}" ]; then
+  grep -rInHE --null -m1 --exclude-dir=.git --exclude='*.lock' -e 'pq-migrate' "${BASH_SOURCE[0]}" >/dev/null 2>&1 || GREP_OK=0
 fi
 [ "$GREP_OK" = 0 ] && [ "$SUPPORT" = full ] && SUPPORT="partial: this grep lacks options the repo pattern search needs, repo patterns are not covered"
 emit device machine "os=$OS; shell=bash ${BASH_VERSION%%(*}; support=$SUPPORT"
