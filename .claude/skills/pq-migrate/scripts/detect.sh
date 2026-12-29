@@ -55,14 +55,22 @@ case "$KERNEL" in
 esac
 # The repo pass needs these grep options. Some minimal greps lack them and would find nothing without an error.
 GREP_OK=1
-grep -rInHE --null -m1 --exclude-dir=.git --exclude='*.lock' -e 'pq-migrate' "$0" >/dev/null 2>&1 || GREP_OK=0
+# Under `bash -s` the script arrives on stdin, BASH_SOURCE is empty and $0 is the shell, so skip the self-test.
+if [ -n "${BASH_SOURCE[0]:-}" ]; then
+  grep -rInHE --null -m1 --exclude-dir=.git --exclude='*.lock' -e 'pq-migrate' "${BASH_SOURCE[0]}" >/dev/null 2>&1 || GREP_OK=0
+fi
 [ "$GREP_OK" = 0 ] && [ "$SUPPORT" = full ] && SUPPORT="partial: this grep lacks options the repo pattern search needs, repo patterns are not covered"
 emit device machine "os=$OS; shell=bash ${BASH_VERSION%%(*}; support=$SUPPORT"
 [ "$DEVICE_ONLY" = 1 ] && exit 0
 
 # ---------- signals ----------
-SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
-SIGNALS="$SKILL_DIR/signals.tsv"
+# PQ_SIGNALS names the signals file directly, for runs where $0 is not the script's path (`bash -s`).
+if [ -n "${PQ_SIGNALS:-}" ]; then
+  SIGNALS="$PQ_SIGNALS"
+else
+  SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
+  SIGNALS="$SKILL_DIR/signals.tsv"
+fi
 [ -r "$SIGNALS" ] || { echo "signals file not found: $SIGNALS" >&2; exit 3; }
 US=$(printf '\037')
 rows() { # rows KIND -> technology, value, args, note joined by the unit separator, so empty fields survive
